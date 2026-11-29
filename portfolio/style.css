@@ -297,7 +297,6 @@ kbd .caret {
 }
 
 .subs .num {
-    min-width: 2ch; /* Index has no number but keeps the names' keyline */
     font-variant-numeric: tabular-nums;
 }
 
