@@ -4,7 +4,7 @@ const root = document.documentElement;
 const sections = [...document.querySelectorAll("main > section")];
 const details = [...document.querySelectorAll(".detail")];
 const popover = document.getElementById("sections");
-const links = [...popover.querySelectorAll(".group-row a")];
+const links = [...popover.querySelectorAll(".group-row [data-project]")];
 const pageLinks = [...popover.querySelectorAll(".subs a")];
 const count = document.querySelector(".count");
 const infoToggle = document.querySelector(".info-toggle");
@@ -430,9 +430,8 @@ popover.addEventListener("beforetoggle", (e) => {
 
 // The list stays open while you jump around; click outside or press Esc to close it.
 for (const button of popover.querySelectorAll(".chevron")) {
-    // The whole row toggles, except the project name, which navigates.
-    button.closest(".group-row").addEventListener("click", (e) => {
-        if (e.target.closest("a")) return;
+    // The whole row toggles; each group's Index link goes to the project's title page.
+    button.closest(".group-row").addEventListener("click", () => {
         const open = button.getAttribute("aria-expanded") !== "true";
         button.setAttribute("aria-expanded", String(open));
         button.closest(".group").classList.toggle("is-open", open);

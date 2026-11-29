@@ -203,7 +203,8 @@ kbd {
     cursor: default;
 }
 
-.group-row a {
+.group-row a,
+.group-row .name {
     flex: 0 1 auto;
 }
 
@@ -296,10 +297,12 @@ kbd .caret {
 }
 
 .subs .num {
+    min-width: 2ch; /* Index has no number but keeps the names' keyline */
     font-variant-numeric: tabular-nums;
 }
 
-.sections a {
+.sections a,
+.sections .name {
     display: block;
     padding: 6px 16px;
     color: var(--muted);
@@ -313,6 +316,7 @@ kbd .caret {
 }
 
 .group-row:hover a,
+.group-row:hover .name,
 .subs a:hover {
     color: var(--ink);
 }

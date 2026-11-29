@@ -156,6 +156,11 @@ try {
     manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
 } catch {}
 
+// Posters come from the encode's own first frame, converted with its BT.709 matrix
+// (JPEG viewers assume BT.601), so the poster and the playing video match exactly.
+const posterOf = (video, poster) => run("ffmpeg", ["-v", "error", "-y", "-i", video, "-frames:v", "1",
+    "-vf", "scale=in_color_matrix=bt709:in_range=tv:out_color_matrix=bt601:out_range=pc", "-q:v", "3", poster]);
+
 async function ensureMedia(source, outRel, kind, warn, size = 0) {
     const stat = fs.statSync(source);
     const version = kind === "icon" ? `icon${ICON_VERSION}` : ENCODE_VERSION;
@@ -188,14 +193,14 @@ async function ensureMedia(source, outRel, kind, warn, size = 0) {
         const landscape = src.width > src.height;
         const poster = target.replace(/\.mp4$/, ".jpg");
         const x264 = ["-c:v", "libx264", "-preset", "slow", "-pix_fmt", "yuv420p", "-profile:v", "high",
-            "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-movflags", "+faststart"];
+            "-color_primaries", "bt709", "-color_trc", "iec61966-2-1", "-colorspace", "bt709", "-movflags", "+faststart"];
         if (!fs.existsSync(SIP_FRAME)) {
             warn(`sip-frame not found; ${outRel} is unframed`);
             const scale = `scale=${Math.min(src.width, landscape ? 1920 : 720)}:-2:flags=lanczos`;
             const fps = Math.min(60, Math.round(src.fps));
             await run("ffmpeg", ["-v", "error", "-y", "-i", source, "-an", "-vf", `${scale},fps=${fps}`,
                 ...x264, "-crf", landscape ? "25" : "24", target]);
-            await run("ffmpeg", ["-v", "error", "-y", "-i", source, "-frames:v", "1", "-vf", scale, "-q:v", "3", poster]);
+            await posterOf(target, poster);
         } else {
             // Every clip goes through Connection's SIP Frame glass bezel, then gets cropped to the device.
             const size = landscape ? WEB_FRAME_SIZE : FRAME_SIZE;
@@ -207,7 +212,7 @@ async function ensureMedia(source, outRel, kind, warn, size = 0) {
             const w = Math.min(size, even(body.width + 8)), h = Math.min(size, even(body.height + 8));
             const crop = `crop=${w}:${h}:${(size - w) / 2}:${(size - h) / 2}`;
             await run("ffmpeg", ["-v", "error", "-y", "-i", framed, "-an", "-vf", crop, ...x264, "-crf", landscape ? "25" : "23", target]);
-            await run("ffmpeg", ["-v", "error", "-y", "-i", framed, "-frames:v", "1", "-vf", crop, "-q:v", "3", poster]);
+            await posterOf(target, poster);
             fs.rmSync(path.dirname(framed), { recursive: true, force: true });
         }
         const encoded = probe(target);
@@ -411,18 +416,19 @@ function clipName(project, key) {
     return name[0].toUpperCase() + name.slice(1);
 }
 
-// One popover group: the project, plus a chevron that unfolds links to its pages.
+// One popover group: the project row unfolds an Index link plus links to its pages.
 // Clips are numbered 01-NN across the whole portfolio.
 function sectionGroup(p) {
     let n = p.firstClip;
     const pages = p.views.map((v) => [`${p.slug}-${v.clip.key}`, clipName(p, v.clip.key), ++n]);
     const short = esc(p.title.replace(/\s*\(.*\)\s*$/, ""));
-    return `                <div class="group${pages.length ? "" : " group--empty"}" data-project="${p.slug}">
+    return `                <div class="group" data-project="${p.slug}">
                     <div class="group-row">
-                        <a href="#${p.slug}" data-project="${p.slug}">${short}</a>
-                        <button class="chevron" type="button"${pages.length ? "" : " hidden"} aria-expanded="false" aria-label="Show ${short} pages"><span class="caret" aria-hidden="true"></span></button>
+                        <span class="name" data-project="${p.slug}">${short}</span>
+                        <button class="chevron" type="button" aria-expanded="false" aria-label="Show ${short} pages"><span class="caret" aria-hidden="true"></span></button>
                     </div>
                     <div class="subs"><div>
+                        <a href="#${p.slug}" data-page="${p.slug}" tabindex="-1"><span class="num"></span>Index</a>
                         ${pages.map(([id, name, num]) => `<a href="#${id}" data-page="${id}" tabindex="-1"><span class="num">${String(num).padStart(2, "0")}</span>${esc(name)}</a>`).join("\n                        ")}
                     </div></div>
                 </div>`;
