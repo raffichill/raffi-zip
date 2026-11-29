@@ -38,3 +38,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Portfolio source clips and icons stay local; build.mjs commits web versions to portfolio/media
+portfolio/projects/**/*.mp4
+portfolio/projects/**/*.mov
+portfolio/projects/**/*.m4v
+portfolio/projects/**/icons/

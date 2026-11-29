@@ -2,3 +2,8 @@
 .git/
 node_modules/
 cv/dev/
+portfolio/projects/
+portfolio/README.md
+portfolio/build.mjs
+portfolio/frame.py
+portfolio/media/manifest.json

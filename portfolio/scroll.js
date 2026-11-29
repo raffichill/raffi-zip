@@ -1,0 +1,453 @@
+// Vertical scroll with snap points: title, icons, then one page per clip.
+// ↓ → Space step forward, ↑ ← step back, I toggles info.
+const root = document.documentElement;
+const sections = [...document.querySelectorAll("main > section")];
+const details = [...document.querySelectorAll(".detail")];
+const popover = document.getElementById("sections");
+const links = [...popover.querySelectorAll(".group-row a")];
+const pageLinks = [...popover.querySelectorAll(".subs a")];
+const count = document.querySelector(".count");
+const infoToggle = document.querySelector(".info-toggle");
+const GAP = 56; // between a shrunk clip and its caption
+const WEB_AR = 1930 / 1112; // a framed 3024x1724 browser recording
+const CAPTION_INSET = 24; // caption padding inside a wide clip's width
+
+const px = (name) => parseFloat(getComputedStyle(root).getPropertyValue(name)) || 0;
+
+// ---------- geometry ----------
+
+function stage() {
+    const vw = root.clientWidth, vh = innerHeight;
+    const bar = px("--bar"), side = px("--side");
+    return { top: bar, left: side, width: vw - 2 * side, height: vh - 2 * bar, vw };
+}
+
+// Resolve both endpoints for every clip: full size, and shrunk above its caption.
+function layoutDetails() {
+    const st = stage();
+    for (const d of details) {
+        const clip = d.querySelector(".clip");
+        const caption = d.querySelector(".caption");
+        const ar = Number(clip.dataset.ar);
+        // Landscape clips all share the web clips' height; narrower ones (full-screen
+        // macOS recordings) just come out narrower.
+        const fitAr = ar > 1 ? Math.max(ar, WEB_AR) : ar;
+        const h0 = Math.min(st.height, st.width / fitAr), w0 = h0 * ar;
+        const cy0 = st.top + st.height / 2;
+        // Wide clips: the caption spans the shrunk clip, less a little padding.
+        // Phone clips: up to half the viewport.
+        const landscape = ar > 1;
+        const fit = (w) => {
+            d.style.setProperty("--caption-w", `${Math.min(w, st.width)}px`);
+            return caption.offsetHeight;
+        };
+        let th = fit(landscape ? w0 - 2 * CAPTION_INSET : st.vw / 2);
+        if (landscape) th = fit((h0 - GAP - th) * ar - 2 * CAPTION_INSET); // settle on the shrunk width
+        // Info keeps the clip's top line and shrinks it, so clip + gap + caption fill
+        // exactly the box the full clip occupied, centered in the viewport as before.
+        const top0 = cy0 - h0 / 2;
+        const h1 = Math.max(0, h0 - GAP - th);
+        const cy1 = top0 + h1 / 2;
+        const capTop = top0 + h1 + GAP;
+        const set = (k, v) => d.style.setProperty(k, v);
+        set("--w", `${w0}px`);
+        set("--h", `${h0}px`);
+        set("--x", `${(st.vw - w0) / 2}px`);
+        set("--y", `${cy0 - h0 / 2}px`);
+        set("--s", h1 / h0);
+        set("--dy", `${cy1 - cy0}px`);
+        set("--caption-top", `${capTop}px`);
+    }
+}
+
+// Icons: one row fills 1/3 of the viewport height; two or more rows may fill 1/2.
+function layoutIcons() {
+    const st = stage();
+    const gapRatio = px("--icon-gap-ratio");
+    for (const grid of document.querySelectorAll(".icons")) {
+        const n = Number(grid.style.getPropertyValue("--count"));
+        const fixed = Number(grid.dataset.cols) || 0;
+        let best = { size: 0, cols: fixed || 1 };
+        for (let cols = fixed || 1; cols <= (fixed || n); cols++) {
+            const rows = Math.ceil(n / cols);
+            const span = (k) => k + gapRatio * (k - 1);
+            const byWidth = st.width / span(cols);
+            const byHeight = Math.min(rows === 1 ? innerHeight / 3 : innerHeight / 2, st.height) / span(rows);
+            const size = Math.min(byWidth, byHeight);
+            if (size > best.size + 0.5) best = { size, cols };
+        }
+        grid.style.setProperty("--cols", best.cols);
+        grid.style.setProperty("--icon", `${Math.floor(best.size)}px`);
+    }
+}
+
+// ---------- scroll state ----------
+
+const snapTops = () => [...document.querySelectorAll(".snap")].map((s) => s.getBoundingClientRect().top + scrollY);
+
+function prime(section) {
+    for (const el of section.querySelectorAll("[data-src]")) {
+        if (el.dataset.poster) el.poster = el.dataset.poster;
+        el.src = el.dataset.src;
+        el.removeAttribute("data-src");
+        if (el.tagName === "VIDEO") el.preload = "auto";
+    }
+}
+
+// A clip starts from the top 100ms after its page lands, and stops when the page
+// starts to leave. Once it's fully off screen it rewinds, ready for the next visit.
+const PLAY_DELAY = 100;
+let landed = null;
+let playTimer = 0;
+function updatePlayback(vh) {
+    let settled = null;
+    for (const d of details) {
+        const top = d.getBoundingClientRect().top;
+        const video = d.querySelector("video");
+        if (Math.abs(top) < 1 && spring.target === null) settled = d;
+        else if (!video.paused) video.pause();
+        const offscreen = top >= vh || top + d.offsetHeight <= 0;
+        if (offscreen && video.currentTime > 0 && video.readyState > 0) video.currentTime = 0;
+    }
+    if (settled === landed) return;
+    landed = settled;
+    clearTimeout(playTimer);
+    if (!settled) return;
+    playTimer = setTimeout(() => {
+        const video = settled.querySelector("video");
+        if (landed === settled && video.src) video.play().catch(() => {});
+    }, PLAY_DELAY);
+}
+
+let current = null;
+function update() {
+    const vh = innerHeight;
+    updatePlayback(vh);
+    // Load anything within 1.5 screens.
+    for (const s of sections) {
+        const r = s.getBoundingClientRect();
+        if (r.top < vh * 2.5 && r.bottom > -vh * 1.5) prime(s);
+    }
+    // The section under the middle of the screen owns the footer.
+    const mid = sections.find((s) => {
+        const r = s.getBoundingClientRect();
+        return r.top <= vh / 2 && r.bottom > vh / 2;
+    });
+    if (!mid) return;
+    const project = mid.dataset.project;
+    const tops = snapTops();
+    const index = nearest(tops);
+    count.textContent = `${index + 1}/${tops.length}`; // position across the whole portfolio
+    const pageId = document.querySelectorAll(".snap")[index]?.closest("section")?.id;
+    pageLinks.forEach((a) => a.toggleAttribute("aria-current", a.dataset.page === pageId));
+    if (project !== current) {
+        current = project;
+        links.forEach((a) => a.toggleAttribute("aria-current", a.dataset.project === project));
+    }
+}
+
+const nearest = (tops) => tops.reduce((best, t, i) => (Math.abs(t - scrollY) < Math.abs(tops[best] - scrollY) ? i : best), 0);
+
+let frame = 0;
+const schedule = () => frame || (frame = requestAnimationFrame(() => ((frame = 0), update())));
+addEventListener("scroll", schedule, { passive: true });
+
+// Keep the address bar on the project in view.
+let settle = 0;
+addEventListener("scroll", () => {
+    clearTimeout(settle);
+    settle = setTimeout(() => current && location.hash.slice(1) !== current && history.replaceState(null, "", "#" + current), 200);
+}, { passive: true });
+
+// ---------- keys ----------
+
+// Key steps run on a spring the page owns. Each press moves one page from the
+// current target (not from wherever the scroll happens to be), and a press
+// mid-flight retargets from the current position and velocity.
+const spring = { target: null, index: 0, pos: 0, velocity: 0, frame: 0, last: 0, k: 340 };
+const KEY_STIFFNESS = 340; // higher is faster
+// Swipes use sip-web's focus-view spring (use-focus-snap.ts): softer start, gentler landing.
+const SWIPE_STIFFNESS = 300;
+
+function animate(now) {
+    const dt = Math.min(0.032, (now - spring.last) / 1000 || 0.016);
+    spring.last = now;
+    // Track position here: the browser rounds scrollY, which would stall the last pixels.
+    const x = spring.pos;
+    // Critically damped: no overshoot.
+    const force = spring.k * (spring.target - x) - 2 * Math.sqrt(spring.k) * spring.velocity;
+    spring.velocity += force * dt;
+    let next = x + spring.velocity * dt;
+    if (Math.abs(spring.target - next) < 0.5 && Math.abs(spring.velocity) < 20) {
+        next = spring.target;
+        spring.velocity = 0;
+    }
+    spring.pos = next;
+    scrollTo(0, next);
+    if (next === spring.target) {
+        spring.frame = 0;
+        spring.target = null;
+        root.style.scrollSnapType = "";
+        update(); // the page has landed
+        return;
+    }
+    spring.frame = requestAnimationFrame(animate);
+}
+
+function step(dir, stiffness = KEY_STIFFNESS) {
+    const tops = snapTops();
+    if (spring.target === null) spring.index = nearest(tops);
+    const next = Math.max(0, Math.min(tops.length - 1, spring.index + dir));
+    if (next === spring.index && spring.target !== null) return false;
+    spring.index = next;
+    spring.k = stiffness;
+    spring.target = tops[spring.index];
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        spring.target = null;
+        return scrollTo(0, tops[spring.index]);
+    }
+    root.style.scrollSnapType = "none"; // snapping would fight the spring
+    if (!spring.frame) {
+        spring.pos = scrollY;
+        spring.last = performance.now();
+        spring.frame = requestAnimationFrame(animate);
+    }
+    return true;
+}
+
+// ---------- wheel and trackpad ----------
+// Ported from sip-web (surfaces/common/clip-gallery/snap-wheel-gesture.ts): one page
+// per swipe, momentum tails ignored, extra swipes queued until the move lands.
+/** Falls in a row that read as momentum rather than a wobbling finger. */
+const MOMENTUM_FALLS = 4;
+/** A fling's speed, in pixels a packet; a slow push wobbling never reaches it. */
+const MOMENTUM_PEAK = 50;
+
+
+/**
+ * One step per push, with renewed intent interrupting a decaying momentum tail.
+ * `strict` never reads Chrome's coalesced momentum (a late, larger packet after
+ * a long frame) or a momentum plateau as a new push: a finger landing on a
+ * live stream is read as a collapse and regrowth instead.
+ */
+function createSnapWheelGesture({ pixelTicks = false, strict = false } = {}) {
+  let direction = 0;
+  let distance = 0;
+  let lastAbs = 0;
+  let lastTime = 0;
+  let falls = 0;
+  let rises = 0;
+  let reverseDistance = 0;
+  let peak = 0;
+  let trough = -1;
+  // Consecutive falls: momentum after the finger lifts decays smoothly,
+  // while a finger still pushing wobbles and never falls for long.
+  let declining = 0;
+  return (delta, event) => {
+    const abs = Math.abs(delta);
+    if (!abs) return 0;
+    const sign = delta > 0 ? 1 : -1;
+    const gap = event.timeStamp - lastTime;
+    // Recognize repeated coarse notch packets alongside a trackpad's ramp
+    // and decay. Line/page wheels identify their own ticks. Strictly, equal
+    // packets after any decay are a momentum plateau, not notches.
+    const tick = event.deltaMode !== 0 ||
+      (pixelTicks && abs >= 40 && abs === lastAbs &&
+        (strict ? gap >= 24 && falls === 0 : gap >= 8 && gap <= 180));
+    if (direction !== 0 && sign !== direction) reverseDistance += delta;
+    else reverseDistance = 0;
+    const reversed = Math.abs(reverseDistance) >= 18;
+    // Small opposite tail packets are trackpad bounce, not a new swipe.
+    if (!tick && direction !== 0 && sign !== direction && !reversed && gap <= 180) return 0;
+    if (abs < lastAbs) { falls++; rises = 0; declining++; }
+    else if (abs > lastAbs) declining = 0;
+    else if (abs >= lastAbs * 1.2 && abs - lastAbs >= 2) rises++;
+    else rises = 0;
+    // A finger landing on a moving trackpad stream shows as a collapse to a
+    // fraction of the gesture's peak, then regrowth; a decaying tail never
+    // regrows, and a stalled frame's coalesced packet is a rise, not a dip.
+    if (direction !== 0) {
+      if (abs > peak) peak = abs;
+      // Strictly, a finger lands on a stream only after a fling that has
+      // decayed without a rise for four packets; a slow push's wobble does
+      // neither. Once a dip counts, a lower one updates it.
+      if (peak >= (strict ? MOMENTUM_PEAK : 30) && abs <= Math.max(8, peak * 0.5) &&
+        (trough >= 0 ? abs < trough : !strict || declining >= MOMENTUM_FALLS)) trough = abs;
+    }
+    // Regrowth is read at the trackpad's own cadence: after a longer gap a
+    // large packet is the stall's coalesced tail, judged by the gap rule.
+    const regrown = direction !== 0 && trough >= 0 && gap <= 24 && abs >= 12 && abs >= trough * 2.5;
+    // Strict: a gesture ends only after a long silence, a pause followed by
+    // a packet no coalesced tail could be (a stalled frame sums the momentum
+    // packets it missed into one far larger than the last, while a finger
+    // cutting the tail restarts from a small ramp), or a collapse and
+    // regrowth inside the stream.
+    const fresh = tick || reversed || (strict
+      ? gap > 600 || (gap > 180 && abs <= Math.max(16, lastAbs * 2)) || regrown
+      : gap > 180 || (direction !== 0 && falls >= 2 && ((rises >= 2 && abs >= 9) || (abs >= 24 && abs >= lastAbs * 2))));
+    lastTime = event.timeStamp;
+    lastAbs = abs;
+    if (fresh) { direction = 0; distance = 0; falls = 0; rises = 0; reverseDistance = 0; peak = 0; trough = -1; declining = 0; }
+    if (direction !== 0) return 0;
+    distance += delta;
+    if (!tick && !reversed && Math.abs(distance) < 18) return 0;
+    direction = sign;
+    distance = 0;
+    falls = 0; rises = 0;
+    peak = abs; trough = -1; declining = 0;
+    return sign;
+  };
+}
+
+/** How near its destination a move is, in stops, before a held swipe follows it. */
+const SNAP_LANDED_STOPS = 0.02;
+/** No one swipes faster than this; quicker same-direction fires (a notch spin) are one. */
+const SWIPE_SPACING_MS = 80;
+
+/**
+ * Wheel and trackpad input for every snap UI: one stop per swipe, read with
+ * the strict detector. A reversal retargets at once and drops anything held.
+ * Further swipes in the same direction while a move is in flight are counted
+ * and applied one at a time, each as the move before comes within
+ * `SNAP_LANDED_STOPS` of its stop: rapid swiping never swallows one, and a
+ * long swipe never skips one. Fires closer than `SWIPE_SPACING_MS` (a fast
+ * notch spin) count once.
+ */
+function createSnapWheelStepper({ step, landed }) {
+  const gesture = createSnapWheelGesture({ pixelTicks: true, strict: true });
+  let last = { direction: 0, time: -Infinity };
+  let pending = 0;
+  let held = 0;
+  let lastFire = -Infinity;
+  let timer = 0;
+  const travelling = (now) => !landed() || now - last.time < 250;
+  const clear = () => {
+    pending = 0;
+    held = 0;
+    window.clearTimeout(timer);
+    timer = 0;
+  };
+  const flush = () => {
+    timer = 0;
+    if (!pending) return;
+    if (travelling(performance.now())) { timer = window.setTimeout(flush, 40); return; }
+    const direction = pending;
+    if (--held <= 0) { pending = 0; held = 0; }
+    if (step(direction)) last = { direction, time: performance.now() };
+    else { pending = 0; held = 0; }
+    if (pending) timer = window.setTimeout(flush, 40);
+  };
+  /** Reads one packet; returns the direction it stepped or held, or 0. */
+  const wheel = (delta, event) => {
+    const direction = gesture(delta, event);
+    if (!direction) return 0;
+    if (direction === last.direction && travelling(event.timeStamp)) {
+      pending = direction;
+      if (event.timeStamp - lastFire >= SWIPE_SPACING_MS) held++;
+      held = Math.max(held, 1);
+      lastFire = event.timeStamp;
+      if (!timer) timer = window.setTimeout(flush, 40);
+      return direction;
+    }
+    clear();
+    lastFire = event.timeStamp;
+    if (step(direction)) last = { direction, time: event.timeStamp };
+    return direction;
+  };
+  return { wheel, clear };
+}
+
+const stepper = createSnapWheelStepper({
+    step: (dir) => step(dir, SWIPE_STIFFNESS),
+    landed: () => spring.target === null || Math.abs(spring.pos - spring.target) <= SNAP_LANDED_STOPS * innerHeight,
+});
+addEventListener(
+    "wheel",
+    (e) => {
+        if (e.ctrlKey || e.target.closest?.("#sections")) return;
+        e.preventDefault();
+        stepper.wheel(Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY, e);
+    },
+    { passive: false },
+);
+
+// A touch takes over from a key or swipe animation.
+const cancelSpring = () => {
+    if (!spring.frame) return;
+    cancelAnimationFrame(spring.frame);
+    Object.assign(spring, { frame: 0, target: null, velocity: 0 });
+    root.style.scrollSnapType = "";
+};
+addEventListener("touchstart", () => (stepper.clear(), cancelSpring()), { passive: true });
+
+addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const dir = { ArrowDown: 1, ArrowRight: 1, PageDown: 1, " ": e.shiftKey ? -1 : 1, ArrowUp: -1, ArrowLeft: -1, PageUp: -1 }[e.key];
+    if (!dir && e.key !== "i" && e.key !== "I") return;
+    e.preventDefault();
+    if (e.repeat) return; // one page per press; holding a key does nothing more
+    if (dir) step(dir);
+    else toggleInfo();
+});
+
+// ---------- info and sections ----------
+
+function toggleInfo() {
+    const on = document.body.classList.toggle("info");
+    infoToggle.setAttribute("aria-label", on ? "Hide info" : "Show info");
+    infoToggle.setAttribute("aria-pressed", String(on));
+}
+infoToggle.addEventListener("click", toggleInfo);
+
+document.querySelectorAll(".arrow").forEach((b) => b.addEventListener("click", () => step(Number(b.dataset.step))));
+
+// Start slides to the first project on the key spring instead of jumping.
+document.querySelector(".cover .start")?.addEventListener("click", (e) => {
+    const snaps = [...document.querySelectorAll(".snap")];
+    const target = snaps.indexOf(document.querySelector(e.currentTarget.hash)?.querySelector(".snap"));
+    if (target < 0) return;
+    e.preventDefault();
+    const tops = snapTops();
+    step(target - (spring.target === null ? nearest(tops) : spring.index));
+});
+
+// Align the dropdown's right edge with the counter (5px past it, as before).
+// Closing the list folds every group back up.
+popover.addEventListener("toggle", (e) => {
+    if (e.newState !== "closed") return;
+    for (const group of popover.querySelectorAll(".group.is-open")) {
+        group.classList.remove("is-open");
+        group.querySelector(".chevron").setAttribute("aria-expanded", "false");
+        group.querySelectorAll(".subs a").forEach((a) => (a.tabIndex = -1));
+    }
+});
+
+popover.addEventListener("beforetoggle", (e) => {
+    if (e.newState !== "open") return;
+    const right = root.clientWidth - count.getBoundingClientRect().right - 5;
+    popover.style.setProperty("--popover-right", `${right}px`);
+});
+
+// The list stays open while you jump around; click outside or press Esc to close it.
+for (const button of popover.querySelectorAll(".chevron")) {
+    // The whole row toggles, except the project name, which navigates.
+    button.closest(".group-row").addEventListener("click", (e) => {
+        if (e.target.closest("a")) return;
+        const open = button.getAttribute("aria-expanded") !== "true";
+        button.setAttribute("aria-expanded", String(open));
+        button.closest(".group").classList.toggle("is-open", open);
+        button.closest(".group").querySelectorAll(".subs a").forEach((a) => (a.tabIndex = open ? 0 : -1));
+    });
+}
+
+// ---------- start ----------
+
+function layout() {
+    layoutIcons();
+    layoutDetails();
+    update();
+}
+addEventListener("resize", layout);
+document.fonts.ready.then(layout);
+layout();
+if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();

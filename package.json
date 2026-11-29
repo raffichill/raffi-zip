@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "node cv/dev/save-server.mjs & live-server --port=5050 --no-browser"
+    "dev": "node cv/dev/save-server.mjs & node --watch-path=portfolio/build.mjs portfolio/build.mjs --watch & live-server --port=5050 --no-browser --ignore=portfolio/projects",
+    "portfolio": "node portfolio/build.mjs"
   },
   "devDependencies": {
     "live-server": "^1.2.2"

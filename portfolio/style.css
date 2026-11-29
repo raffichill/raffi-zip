@@ -1,0 +1,555 @@
+@font-face {
+    font-family: "Geist Serif";
+    src: url("/assets/fonts/GeistSerifVF.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+:root {
+    --ink: #000;
+    --muted: #8a8a8a;
+    --page-pad: 32px;
+    --bar: 88px; /* header and footer band */
+    --side: var(--page-pad); /* stage inset left and right */
+    --icon-gap-ratio: 0.18; /* gap between alt icons, as a share of icon size */
+
+    /* SIP's phone frame: 14.5% of frame width (sip-web PHONE_RADIUS_RATIO). */
+    --phone-radius-ratio: 0.145;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    scroll-snap-type: y mandatory;
+    scrollbar-width: none; /* the counter shows position; no scrollbar flashing at the edge */
+    overscroll-behavior-y: none;
+}
+
+body {
+    margin: 0;
+    background: #fff;
+    color: var(--ink);
+    font: 16px/1.4 "Geist Serif", Georgia, serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+a {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    text-decoration-color: #999;
+}
+
+/* ---------- Header and footer ---------- */
+
+header,
+footer {
+    position: fixed;
+    left: var(--page-pad);
+    right: var(--page-pad);
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: var(--bar);
+    pointer-events: none;
+    color: var(--muted);
+}
+
+header {
+    top: 0;
+}
+
+/* Bottom-aligned: the i key and the lower arrow key share a bottom edge, at the spot
+   the i key held when centered in the bar. */
+footer {
+    bottom: calc((var(--bar) - 20px) / 2);
+    height: auto;
+    align-items: flex-end;
+}
+
+footer .info-toggle {
+    padding: 0;
+}
+
+header > *,
+footer > * {
+    pointer-events: auto;
+}
+
+.back,
+.info-toggle,
+.count {
+    margin: 0;
+    padding: 6px 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    transition: color 200ms;
+}
+
+.back:hover,
+.info-toggle:hover,
+.count:hover,
+.count:has(+ :popover-open) {
+    color: var(--ink);
+}
+
+.count {
+    font-variant-numeric: tabular-nums;
+}
+
+.back:focus:not(:focus-visible),
+.info-toggle:focus:not(:focus-visible),
+.count:focus:not(:focus-visible) {
+    outline: none;
+}
+
+.info-toggle {
+    display: inline-flex;
+    align-items: center;
+}
+
+.arrows {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.arrow {
+    display: block;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    line-height: 0;
+    cursor: pointer;
+    transition: color 200ms;
+}
+
+.arrow:hover {
+    color: var(--ink);
+}
+
+.arrow:focus:not(:focus-visible) {
+    outline: none;
+}
+
+kbd {
+    display: inline-grid;
+    place-items: center;
+    width: 20px;
+    height: 20px; /* square */
+    padding: 0;
+    /* A solid hairline reads darker than thin serif strokes of the same gray, so the
+       frame is drawn lighter to match the text it sits beside. */
+    border: 1px solid color-mix(in srgb, currentColor 65%, transparent);
+    border-radius: 6px;
+    corner-shape: superellipse(1.25);
+    font: inherit;
+    font-size: 13px;
+    line-height: 1;
+}
+
+.sections {
+    /* Drops down from the counter; scroll.js sets --popover-right from its position. */
+    inset: calc(var(--bar) - 18px) var(--popover-right, calc(var(--page-pad) - 5px)) auto auto;
+    margin: 0;
+    padding: 10px 0;
+    width: 220px;
+    font-size: 15px; /* 1px under the page text */
+    border: 0;
+    border-radius: 14px;
+    corner-shape: superellipse(1.25);
+    background: #fff;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 6%), 0 8px 24px rgb(0 0 0 / 8%);
+    opacity: 0;
+    transform: translateY(-4px);
+    transition: opacity 160ms, transform 160ms, overlay 160ms allow-discrete, display 160ms allow-discrete;
+}
+
+.sections:popover-open {
+    opacity: 1;
+    transform: none;
+}
+
+@starting-style {
+    .sections:popover-open {
+        opacity: 0;
+        transform: translateY(-4px);
+    }
+}
+
+/* Block rows keep the list vertical in every state, including its fade-out. */
+.group-row {
+    display: flex;
+    align-items: center;
+}
+
+/* Only the name navigates; the rest of the row (and the chevron) toggles the group. */
+.group-row {
+    cursor: pointer;
+}
+
+.group--empty .group-row {
+    cursor: default;
+}
+
+.group-row a {
+    flex: 0 1 auto;
+}
+
+.sections .group-row a:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+}
+
+.chevron {
+    margin-left: auto;
+}
+
+.chevron {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    align-self: stretch;
+    margin-right: 6px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.group-row:hover .chevron {
+    color: var(--ink);
+}
+
+/* sip-web's hairline select caret (14 x 8, 1px stroke), drawn as a mask so it takes
+   the text color. */
+.caret {
+    display: block;
+    width: 14px;
+    height: 14px;
+    background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 8'%3E%3Cpath d='M.5.5 7 7 13.5.5' fill='none' stroke='%23000'/%3E%3C/svg%3E") center / 14px 8px no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 8'%3E%3Cpath d='M.5.5 7 7 13.5.5' fill='none' stroke='%23000'/%3E%3C/svg%3E") center / 14px 8px no-repeat;
+    transition: transform 280ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.is-open .chevron .caret {
+    transform: rotate(180deg);
+}
+
+/* Optical centering in the keys: each chevron leans toward the way it points. */
+.arrow .caret {
+    transform: translateY(1px);
+}
+
+/* "^" opens downward and reads low, so it needs less lift than "v" needs drop. */
+.arrow .caret--up {
+    transform: translateY(-0.5px) rotate(180deg);
+}
+
+.chevron .caret {
+    width: 10px;
+    height: 10px;
+    -webkit-mask-size: 10px 6px;
+    mask-size: 10px 6px;
+}
+
+/* In a key, the caret shrinks to sit inside the 20px cap. */
+kbd .caret {
+    width: 10px;
+    height: 10px;
+    -webkit-mask-size: 10px 6px;
+    mask-size: 10px 6px;
+}
+
+/* Pages unfold by animating the row track from 0 to the content's height. */
+.subs {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 280ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.subs > div {
+    overflow: hidden;
+}
+
+.is-open .subs {
+    grid-template-rows: 1fr;
+}
+
+.sections .subs a {
+    display: flex;
+    gap: 8px;
+}
+
+.subs .num {
+    font-variant-numeric: tabular-nums;
+}
+
+.sections a {
+    display: block;
+    padding: 6px 16px;
+    color: var(--muted);
+    text-decoration: none;
+}
+
+/* One hover fill per row, spanning the full width (the chevron is part of the row). */
+.group-row:hover,
+.subs a:hover {
+    background: rgb(0 0 0 / 4%);
+}
+
+.group-row:hover a,
+.subs a:hover {
+    color: var(--ink);
+}
+
+/* ---------- Pages ---------- */
+
+.page,
+.detail {
+    position: relative;
+}
+
+.page {
+    height: 100vh;
+    height: 100svh;
+}
+
+.snap {
+    position: absolute;
+    top: 0;
+    height: 1px;
+    width: 1px;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+}
+
+/* ---------- Title page ---------- */
+
+.page--title {
+    display: grid;
+    place-items: center;
+    text-align: center;
+}
+
+.page--title h2 {
+    margin: 0;
+    font-size: clamp(40px, 7vw, 112px);
+    font-weight: 400;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+}
+
+/* ---------- Cover ---------- */
+
+/* The title pages' type, sized down so all the projects plus Start fit the screen. */
+.page--cover {
+    display: grid;
+    place-items: center;
+}
+
+.cover {
+    text-align: center;
+    font-size: min(clamp(40px, 7vw, 112px), 8.5vh);
+    line-height: 1.21;
+    letter-spacing: -0.02em;
+}
+
+.cover ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.cover a {
+    color: var(--muted);
+    text-decoration: none;
+    transition: color 120ms ease;
+}
+
+.cover a:hover,
+.cover a:focus-visible {
+    color: var(--ink);
+}
+
+.cover .start {
+    display: inline-block;
+    margin-top: 0.66em;
+}
+
+/* ---------- App icons ---------- */
+
+/* scroll.js picks --cols and --icon so one row fills 1/3 of the viewport height
+   and two or more rows fill up to 1/2. */
+.page--icons {
+    display: grid;
+    place-items: center;
+}
+
+/* Wrapping rows exactly --cols icons wide, so a short last row stays centered. */
+.icons {
+    --gap: calc(var(--icon, 33.333vh) * var(--icon-gap-ratio));
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--gap);
+    width: calc(var(--cols, 1) * var(--icon, 33.333vh) + (var(--cols, 1) - 1) * var(--gap));
+}
+
+.icon {
+    display: block;
+    width: var(--icon, 33.333vh);
+    height: var(--icon, 33.333vh);
+    border-radius: 30%; /* sip-web APP_ICON_RADIUS_RATIO */
+    corner-shape: superellipse(1.25);
+    /* sip-web's rim for icons on flat white surfaces, so white icons keep an edge */
+    border: 1px solid rgb(0 0 0 / 8%);
+}
+
+/* ---------- Clip sections ---------- */
+
+/* One page per clip. Info mode eases --e from 0 to 1, shrinking the clip up as its
+   caption arrives. scroll.js resolves both endpoint layouts. */
+@property --e {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 0;
+}
+
+.detail {
+    --e: 0;
+    height: 100vh;
+    height: 100svh;
+    transition: --e 560ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.info .detail {
+    --e: 1;
+}
+
+.info .caption {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    transition-duration: 680ms;
+    transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+    transition-delay: 60ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .detail,
+    .caption {
+        transition-duration: 0ms !important;
+        transition-delay: 0ms !important;
+    }
+}
+
+.sticky {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    height: 100svh;
+    overflow: hidden;
+}
+
+.clip {
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: var(--w);
+    height: var(--h);
+    overflow: hidden;
+    background: #fff;
+    corner-shape: superellipse(1.25); /* continuous corners, as on sip-web */
+    transform-origin: 50% 50%;
+    transform: translateY(calc(var(--dy) * var(--e, 0))) scale(calc(1 - (1 - var(--s)) * var(--e, 0)));
+    will-change: transform;
+}
+
+.clip video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Phone clips arrive inside Connection's glass frame; this trims its white corners. */
+.clip--phone {
+    border-radius: calc(var(--w) * var(--phone-radius-ratio));
+}
+
+/* Web clips are not clipped: the chrome's own corner sits on white, and a CSS radius would cut into it. */
+.clip--web {
+    overflow: visible;
+}
+
+.caption {
+    position: absolute;
+    left: 50%;
+    top: var(--caption-top);
+    width: var(--caption-w);
+    margin-left: calc(var(--caption-w) / -2);
+    text-align: center;
+    /* Appears in place: fades, scales up from 0.99 around its own center, and sharpens.
+       On its own clock: it enters 60ms after the clip starts shrinking and runs 120ms
+       longer (680ms); it exits immediately in 80ms. */
+    opacity: 0;
+    transform: scale(0.99);
+    filter: blur(2px);
+    transition-property: opacity, transform, filter;
+    transition-duration: 80ms;
+    transition-timing-function: ease;
+    text-wrap: pretty; /* fill the width; balance would pull lines in */
+}
+
+/* Gaps in an icon grid keep their size but draw nothing. */
+.icons .icon--empty {
+    border-color: transparent;
+}
+
+/* ---------- Text ---------- */
+
+.words > :first-child {
+    margin-top: 0;
+}
+
+.words > :last-child {
+    margin-bottom: 0;
+}
+
+.words p,
+.words ul {
+    margin: 0 0 1em;
+}
+
+.words ul {
+    padding-left: 1.2em;
+}
+
+.words code {
+    font-size: 0.9em;
+}
+
+/* ---------- Phone ---------- */
+
+@media (max-width: 767px) {
+    :root {
+        --page-pad: 20px;
+        --bar: 64px;
+    }
+}
