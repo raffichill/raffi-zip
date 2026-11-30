@@ -791,10 +791,10 @@ kbd .caret {
     }
 
     /* The sections list sits 4px lower and 4px further right on phones, and scrolls
-       inside itself past a third of the screen. */
+       inside itself past half the screen. */
     .sections {
         inset: calc(var(--bar) - 14px) calc(var(--popover-right, calc(var(--page-pad) - 5px)) - 4px) auto auto;
-        max-height: 33.333svh;
+        max-height: 50svh;
         overflow-y: auto;
         overscroll-behavior: contain;
     }
