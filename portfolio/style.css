@@ -166,7 +166,8 @@ kbd {
     /* Drops down from the counter; scroll.js sets --popover-right from its position. */
     inset: calc(var(--bar) - 18px) var(--popover-right, calc(var(--page-pad) - 5px)) auto auto;
     margin: 0;
-    padding: 10px 0;
+    padding: 0;
+    overflow: clip; /* row fills meet the rounded corners */
     width: 220px;
     font-size: 15px; /* 1px under the page text */
     border: 0;
@@ -202,8 +203,9 @@ kbd {
     cursor: pointer;
 }
 
-.group--empty .group-row {
-    cursor: default;
+/* Cover has no pages: its link fills the row, so the whole row navigates. */
+.group--empty .group-row a {
+    flex: 1 1 auto;
 }
 
 .group-row a,
@@ -211,10 +213,12 @@ kbd {
     flex: 0 1 auto;
 }
 
-.sections .group-row a:hover {
-    text-decoration: underline;
-    text-decoration-thickness: 1px;
-    text-underline-offset: 3px;
+@media (hover: hover) {
+    .sections .group-row a:hover {
+        text-decoration: underline;
+        text-decoration-thickness: 1px;
+        text-underline-offset: 3px;
+    }
 }
 
 .chevron {
@@ -311,16 +315,34 @@ kbd .caret {
     text-decoration: none;
 }
 
-/* One hover fill per row, spanning the full width (the chevron is part of the row). */
-.group-row:hover,
-.subs a:hover {
-    background: rgb(0 0 0 / 4%);
+/* The list's first and last rows get 2px more room inside them, against the edges. */
+.sections > .group:first-child .group-row > :is(a, .name) {
+    padding-top: 8px;
 }
 
-.group-row:hover a,
-.group-row:hover .name,
-.subs a:hover {
-    color: var(--ink);
+.sections > .group:last-child:not(.is-open) .group-row > :is(a, .name),
+.sections > .group:last-child .subs a:last-child {
+    padding-bottom: 8px;
+}
+
+/* One hover fill per row, spanning the full width (the chevron is part of the row).
+   Pointer devices only: on touch, hover sticks to whatever was last tapped. */
+@media (hover: hover) {
+    .group-row:hover,
+    .subs a:hover {
+        background: rgb(0 0 0 / 4%);
+    }
+
+    .group-row:hover a,
+    .group-row:hover .name,
+    .subs a:hover {
+        color: var(--ink);
+    }
+}
+
+/* No gray tap flash on phones anywhere on the page. */
+* {
+    -webkit-tap-highlight-color: transparent;
 }
 
 /* ---------- Edit mode (localhost only) ---------- */

@@ -25,8 +25,16 @@ const px = (name) => parseFloat(getComputedStyle(root).getPropertyValue(name)) |
 
 // ---------- geometry ----------
 
+// Phones size everything from the large viewport height (Safari's toolbar collapsed),
+// which holds still while the toolbar collapses and expands mid-scroll, so icons,
+// clips and type never resize as you scroll. Rotation still changes it.
+const lvhProbe = Object.assign(document.createElement("div"), { ariaHidden: "true" });
+lvhProbe.style.cssText = "position:absolute;top:0;left:0;width:0;height:100lvh;visibility:hidden;pointer-events:none";
+document.body.append(lvhProbe);
+const viewHeight = () => (root.clientWidth >= MOBILE_W ? innerHeight : lvhProbe.offsetHeight || innerHeight);
+
 function stage() {
-    const vw = root.clientWidth, vh = innerHeight;
+    const vw = root.clientWidth, vh = viewHeight();
     const bar = px("--bar"), side = px("--side");
     return { top: bar, left: side, width: vw - 2 * side, height: vh - 2 * bar, vw };
 }
@@ -105,7 +113,7 @@ function layoutIcons() {
             const byWidth = st.width / span(cols);
             // One row may fill 1/3 of the viewport height, a grid 1/2; on mobile two thirds of that.
             const mobileScale = st.vw < MOBILE_W ? ICON_CAP_SCALE * (n === 1 ? MOBILE_LEAD_ICON_SCALE : 1) : 1;
-            const cap = (rows === 1 ? innerHeight / 3 : innerHeight / 2) * mobileScale;
+            const cap = (rows === 1 ? viewHeight() / 3 : viewHeight() / 2) * mobileScale;
             const byHeight = Math.min(cap, st.height) / span(rows);
             const size = Math.min(byWidth, byHeight);
             if (size > best.size + 0.5) best = { size, cols };
@@ -473,6 +481,14 @@ infoToggle.addEventListener("click", toggleInfo);
 document.querySelectorAll(".arrow").forEach((b) => b.addEventListener("click", () => step(Number(b.dataset.step))));
 
 // Mobile has no pages: glide the spring to any scroll position.
+function startSpring() {
+    if (spring.frame) return;
+    spring.pos = scrollY;
+    spring.velocity = 0;
+    spring.last = performance.now();
+    spring.frame = requestAnimationFrame(animate);
+}
+
 function glide(y) {
     dockGesture = false; // the scroll that follows is ours, not the reader's
     const max = root.scrollHeight - innerHeight;
@@ -483,18 +499,18 @@ function glide(y) {
         spring.target = null;
         return;
     }
-    if (!spring.frame) {
-        spring.pos = scrollY;
-        spring.velocity = 0;
-        spring.last = performance.now();
-        spring.frame = requestAnimationFrame(animate);
-    }
+    startSpring();
 }
 
 // On phones a project's title lands a little above a quarter of the way down the screen.
 const MOBILE_TITLE_AT = 0.25;
 const MOBILE_TITLE_NUDGE = 92; // px back up from that quarter mark
-const mobileTitleTop = () => innerHeight * MOBILE_TITLE_AT - MOBILE_TITLE_NUDGE;
+// Never lower than the title gap, so the previous project's last caption sits
+// just above the top edge instead of peeking in.
+const mobileTitleTop = () => {
+    const gap = parseFloat(getComputedStyle(root).getPropertyValue("--gap-title")) || Infinity;
+    return Math.min(viewHeight() * MOBILE_TITLE_AT - MOBILE_TITLE_NUDGE, gap - 1);
+};
 function glideToProject(section) {
     const title = section?.querySelector("h2");
     if (!title) return false;
@@ -545,6 +561,14 @@ for (const link of document.querySelectorAll(".cover .start")) link.addEventList
     e.preventDefault();
     const tops = snapTops();
     step(target - (spring.target === null ? nearest(tops) : spring.index));
+});
+
+// On phones the dropdown's Cover and Index links glide like the dock: Index lands
+// the title at the shared section start, Cover returns to the top.
+for (const a of popover.querySelectorAll('a[href="#cover"], .subs a:first-child')) a.addEventListener("click", (e) => {
+    if (!isMobile()) return;
+    const section = document.querySelector(a.hash);
+    if (section?.classList.contains("page--title") ? glideToProject(section) : (glide(0), true)) e.preventDefault();
 });
 
 // Align the dropdown's right edge with the counter (5px past it, as before).
