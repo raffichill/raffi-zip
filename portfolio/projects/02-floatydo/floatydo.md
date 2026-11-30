@@ -5,18 +5,24 @@ icons:
 FloatyDo_Cherry FloatyDo_Default FloatyDo_Forest FloatyDo_Midnight
 FloatyDo_Blossom FloatyDo_Sand FloatyDo_Matcha FloatyDo_Sky
 
+FloatyDo is a lightweight todo list for macOS and iOS designed for speed and ease of use. Designed and developed in collaboration with Emirhan Ugurlu.
+
 ## 01-floatydo-mac
 
-Placeholder text for the Mac app: a sentence or two on what you designed and built here, and why it matters.
+A ghost panel sitting underneath the original window position allows easy flicking to any corner of your screen (or hide into peek mode) from a single mouse position
 
 ## 02-floatydo-mac-reorder
 
-Placeholder text for the Mac reorder: a sentence or two on what you designed and built here, and why it matters.
+FloatyDo is keyboard-first on macOS and gesture-first on iOS
 
 ## 03-floatydo-list
 
-Placeholder text for the list: a sentence or two on what you designed and built here, and why it matters.
+Swipe actions for todo management and app navigation
 
 ## 04-floatydo-timer
 
-Placeholder text for the timer: a sentence or two on what you designed and built here, and why it matters.
+Starting a timer for a todo from either the iOS or macOS app syncs it to both devices
+
+## icon
+
+Designed by the brilliant Emirhan Ugurlu

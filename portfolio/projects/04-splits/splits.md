@@ -2,15 +2,24 @@
 
 alts: none
 
+An opinionated exercise routine planner designed to help users visualize their routine across all modalities of exercise. I did 100% of the design and development.
 
-## 01-splits-today
+## 01-splits-activities
 
-Placeholder text for the today view: a sentence or two on what you designed and built here, and why it matters.
+Browse activities and add them as recurring routine items
 
-## 02-splits-catch-up-cards
+## 02-splits-today
 
-Placeholder text for the catch up cards: a sentence or two on what you designed and built here, and why it matters.
+Shared element navigation across today, history, and detail views
 
-## 03-splits-activity-map
+## 03-splits-catch-up-cards
 
-Placeholder text for the activity map: a sentence or two on what you designed and built here, and why it matters.
+Catch up cards for activities synced via HealthKit
+
+## 04-splits-activity-map
+
+Visualize effort across four modalities (muscle, motor, motion, spot) to keep your routine balanced
+
+## icon
+
+Designed by Raffi Chilingaryan

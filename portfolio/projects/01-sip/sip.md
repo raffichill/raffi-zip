@@ -2,54 +2,74 @@
 
 cover: SIP
 
+Spotted in Prod (SIP) is a community platform and archival resource for design-minded iOS developers. Users can search for inspiration, discover new apps, and build their own profiles. I designed and managed the development of the first three iterations of the web app and continue to maintain it along with the iOS client that I built from scratch.
+
+Collaborators: Neesh Kancharla, Joseph Smith, Lochie Axon, Luke Nittmann, Qasim Iqbal, Valerie Cheng, and Emirhan Ugurlu
+
 ## 01-sip-home-feed
 
-Placeholder text for the home feed: a sentence or two on what you designed and built here, and why it matters.
+The SIP home feed allows users to branch quickly into whichever area of the site they are most interested in.
 
-## 02-sip-profiles
+## 02-sip-search
 
-Placeholder text for the profiles: a sentence or two on what you designed and built here, and why it matters.
+Semantic search across users, apps, clip names, tags, and jobs.
 
-## 03-sip-setups-microsite
+## 03-sip-profiles
 
-Placeholder text for the setups microsite: a sentence or two on what you designed and built here, and why it matters.
+SIP profiles allow you to browse a user's taste and shipped work.
 
-## 04-sip-affordances
+## 04-sip-clip-detail
 
-Placeholder text for the affordances: a sentence or two on what you designed and built here, and why it matters.
+The focus view dialogue allows users to traverse a collection (app, tag, profile) 1 clip at a time.
 
-## 05-sip-discovery
+## 05-sip-back-navigation
 
-Placeholder text for the discovery: a sentence or two on what you designed and built here, and why it matters.
+Robust back navigation allows users to go down rabbit holes with confidence.
 
-## 06-sip-spotlight
+## 06-sip-setups-microsite
 
-Placeholder text for the spotlight: a sentence or two on what you designed and built here, and why it matters.
+Setups: a microsite for exploring and commenting on the 400+ home screens uploaded by SIP users.
 
-## 07-sip-app-leaderboard
+## 07-sip-affordances
 
-Placeholder text for the app leaderboard: a sentence or two on what you designed and built here, and why it matters.
+Sliding panels and a "roll the dice" feature.
 
-## 08-sip-edit-profile
+## 08-sip-discovery
 
-Placeholder text for the edit profile: a sentence or two on what you designed and built here, and why it matters.
+Hover interaction on the clips grid (default and collection views).
 
-## 09-sip-profile-tabs
+## 09-sip-spotlight
 
-Placeholder text for the profile tabs: a sentence or two on what you designed and built here, and why it matters.
+Spotlight: microsite highlighting some of the most creative builders on SIP.
 
-## 10-sip-mobile-nav
+## 10-sip-app-leaderboard
 
-Placeholder text for the mobile nav: a sentence or two on what you designed and built here, and why it matters.
+The app leaderboard can be filtered by timeframe and status.
 
-## 11-sip-mobile-search
+## 11-sip-edit-profile
 
-Placeholder text for the mobile search: a sentence or two on what you designed and built here, and why it matters.
+A spinning globe of the apps you love to make self expression feel a bit more fun.
 
-## 12-sip-mobile-profile
+## 12-sip-profile-tabs
 
-Placeholder text for the mobile profile: a sentence or two on what you designed and built here, and why it matters.
+Manage your uploads, curations, and favorite apps via the profile editor
 
-## 13-sip-mobile-leaderboard
+## 13-sip-mobile-nav
 
-Placeholder text for the mobile leaderboard: a sentence or two on what you designed and built here, and why it matters.
+Gesture-first mobile navigation
+
+## 14-sip-mobile-search
+
+Mobile search. Inspired by Jordan Amblin's Raycast mobile search interaction.
+
+## 15-sip-mobile-profile
+
+Profile header morph
+
+## 16-sip-mobile-leaderboard
+
+App/Builder leaderboards + profile traversal
+
+## icon
+
+Designed by the wonderful Andreas Storm

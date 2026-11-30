@@ -2,18 +2,24 @@
 icon: sneaker
 alts: none
 
+Runbuds is an inquiry into whether a social running app can feel more lighthearted while still motivating users with friendly competition and group challenges. Designed and developed in collaboration with Rafael Soh, Qasim Iqbal, and Gabriel Foulon.
+
 ## 01-runbuds-relay
 
-Placeholder text for the relay: a sentence or two on what you designed and built here, and why it matters.
+Tap or swipe to navigate to your run history and relays. Tap Go from the track to start a run.
 
 ## 02-runbuds-filters
 
-Placeholder text for the filters: a sentence or two on what you designed and built here, and why it matters.
+Filter by timeframe. Sort by date, distance, difficulty, or pace.
 
 ## 03-runbuds-runner-runs
 
-Placeholder text for the runner runs: a sentence or two on what you designed and built here, and why it matters.
+Tapping an avatar on the track offers a quick peek which can then expand into a full profile view.
 
 ## 04-runbuds-clusters
 
-Placeholder text for the clusters: a sentence or two on what you designed and built here, and why it matters.
+When two or more users are close together on the track, they get clustered.
+
+## icon
+
+Designed by the magnificent Nao Enomoto

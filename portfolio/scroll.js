@@ -9,6 +9,10 @@ const pageLinks = [...popover.querySelectorAll(".subs a")];
 const count = document.querySelector(".count");
 const infoToggle = document.querySelector(".info-toggle");
 const GAP = 56; // between a shrunk clip and its caption
+// Caption type scales with its clip so the text keeps the same proportion at any window
+// size: a one-line caption spans ~70% of a web clip. ~20px under a full 920px clip.
+const CAPTION_SCALE = 0.0222;
+const MAX_CLIP_H = 920; // clips (devices and web) never grow past this; build.mjs encodes HD for it at 2x
 const WEB_AR = 1930 / 1112; // a framed 3024x1724 browser recording
 const CAPTION_INSET = 24; // caption padding inside a wide clip's width
 
@@ -25,6 +29,8 @@ function stage() {
 // Resolve both endpoints for every clip: full size, and shrunk above its caption.
 function layoutDetails() {
     const st = stage();
+    // The web clips' height is the page's unit: display type scales with it (style.css).
+    root.style.setProperty("--clip-h", `${Math.min(st.height, MAX_CLIP_H, st.width / WEB_AR)}px`);
     for (const d of details) {
         const clip = d.querySelector(".clip");
         const caption = d.querySelector(".caption");
@@ -32,11 +38,12 @@ function layoutDetails() {
         // Landscape clips all share the web clips' height; narrower ones (full-screen
         // macOS recordings) just come out narrower.
         const fitAr = ar > 1 ? Math.max(ar, WEB_AR) : ar;
-        const h0 = Math.min(st.height, st.width / fitAr), w0 = h0 * ar;
+        const h0 = Math.min(st.height, MAX_CLIP_H, st.width / fitAr), w0 = h0 * ar;
         const cy0 = st.top + st.height / 2;
         // Wide clips: the caption spans the shrunk clip, less a little padding.
         // Phone clips: up to half the viewport.
         const landscape = ar > 1;
+        d.style.setProperty("--caption-size", `${Math.max(14, h0 * CAPTION_SCALE).toFixed(2)}px`);
         const fit = (w) => {
             d.style.setProperty("--caption-w", `${Math.min(w, st.width)}px`);
             return caption.offsetHeight;
@@ -85,12 +92,33 @@ function layoutIcons() {
 
 const snapTops = () => [...document.querySelectorAll(".snap")].map((s) => s.getBoundingClientRect().top + scrollY);
 
-function prime(section) {
-    for (const el of section.querySelectorAll("[data-src]")) {
-        if (el.dataset.poster) el.poster = el.dataset.poster;
+// Each clip has an HD and an SD encode. Pick SD when it already covers the clip's
+// drawn size in device pixels (phones, 1x screens, small windows).
+function useSd(video) {
+    const sdH = Number(video.dataset.sdH);
+    if (!sdH) return false;
+    const drawn = parseFloat(video.closest(".detail")?.style.getPropertyValue("--h")) || innerHeight;
+    return drawn * devicePixelRatio <= sdH * 1.1;
+}
+
+// Posters and icons load within 1.5 screens; video only for the page in view and its
+// neighbors, so jumping across the portfolio doesn't pull every clip in between.
+function primePosters(section) {
+    for (const el of section.querySelectorAll("img[data-src]")) {
         el.src = el.dataset.src;
         el.removeAttribute("data-src");
-        if (el.tagName === "VIDEO") el.preload = "auto";
+    }
+    for (const v of section.querySelectorAll("video[data-poster]")) {
+        v.poster = useSd(v) ? v.dataset.posterSd : v.dataset.poster;
+        v.removeAttribute("data-poster");
+    }
+}
+
+function primeVideo(section) {
+    for (const v of section.querySelectorAll("video[data-src]")) {
+        v.src = useSd(v) ? v.dataset.srcSd : v.dataset.src;
+        v.removeAttribute("data-src");
+        v.preload = "auto";
     }
 }
 
@@ -126,7 +154,8 @@ function update() {
     // Load anything within 1.5 screens.
     for (const s of sections) {
         const r = s.getBoundingClientRect();
-        if (r.top < vh * 2.5 && r.bottom > -vh * 1.5) prime(s);
+        if (r.top < vh * 2.5 && r.bottom > -vh * 1.5) primePosters(s);
+        if (r.top < vh * 2 && r.bottom > -vh) primeVideo(s);
     }
     // The section under the middle of the screen owns the footer.
     const mid = sections.find((s) => {
@@ -381,6 +410,7 @@ const cancelSpring = () => {
 addEventListener("touchstart", () => (stepper.clear(), cancelSpring()), { passive: true });
 
 addEventListener("keydown", (e) => {
+    if (e.target.isContentEditable) return; // typing in a caption
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const dir = { ArrowDown: 1, ArrowRight: 1, PageDown: 1, " ": e.shiftKey ? -1 : 1, ArrowUp: -1, ArrowLeft: -1, PageUp: -1 }[e.key];
     if (!dir && e.key !== "i" && e.key !== "I") return;
@@ -393,6 +423,7 @@ addEventListener("keydown", (e) => {
 // ---------- info and sections ----------
 
 function toggleInfo() {
+    if (document.body.classList.contains("editing")) return; // edit mode keeps the captions up
     const on = document.body.classList.toggle("info");
     infoToggle.setAttribute("aria-label", on ? "Hide info" : "Show info");
     infoToggle.setAttribute("aria-pressed", String(on));
@@ -401,8 +432,8 @@ infoToggle.addEventListener("click", toggleInfo);
 
 document.querySelectorAll(".arrow").forEach((b) => b.addEventListener("click", () => step(Number(b.dataset.step))));
 
-// Start slides to the first project on the key spring instead of jumping.
-document.querySelector(".cover .start")?.addEventListener("click", (e) => {
+// Start and Back to top slide on the key spring instead of jumping.
+for (const link of document.querySelectorAll(".cover .start")) link.addEventListener("click", (e) => {
     const snaps = [...document.querySelectorAll(".snap")];
     const target = snaps.indexOf(document.querySelector(e.currentTarget.hash)?.querySelector(".snap"));
     if (target < 0) return;
@@ -439,6 +470,115 @@ for (const button of popover.querySelectorAll(".chevron")) {
     });
 }
 
+// ---------- edit mode (localhost only) ----------
+// E (or the pencil key) keeps the captions up and makes them editable as the notes'
+// markdown. Drafts live in sessionStorage so a live-server reload never loses them;
+// Save (Cmd+S or Cmd+Return) posts them to build.mjs --watch, which writes the project notes.
+
+const EDIT_URL = "http://127.0.0.1:5052/captions";
+const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const captions = [...document.querySelectorAll(".words[data-key]")]; // clip captions and project intros
+const store = {
+    get: (k, d) => JSON.parse(sessionStorage.getItem(`portfolio-${k}`) ?? "null") ?? d,
+    set: (k, v) => sessionStorage.setItem(`portfolio-${k}`, JSON.stringify(v)),
+};
+const idOf = (c) => `${c.dataset.notes}/${c.dataset.key}`;
+let drafts = store.get("drafts", {});
+let editToggle, saveButton;
+
+function setEditing(on) {
+    document.body.classList.toggle("editing", on);
+    if (on && !document.body.classList.contains("info")) {
+        document.body.classList.add("info");
+        infoToggle.setAttribute("aria-pressed", "true");
+    }
+    infoToggle.disabled = on;
+    editToggle.setAttribute("aria-pressed", String(on));
+    for (const c of captions) {
+        if (on) {
+            c.textContent = drafts[idOf(c)] ?? c.dataset.md;
+            c.contentEditable = "plaintext-only";
+            c.spellcheck = true;
+        } else {
+            c.removeAttribute("contenteditable");
+            if (!(idOf(c) in drafts)) c.innerHTML = c.dataset.rendered;
+        }
+    }
+    store.set("editing", on);
+    layoutDetails();
+    refreshSave();
+}
+
+function refreshSave() {
+    const n = Object.keys(drafts).length;
+    saveButton.hidden = !document.body.classList.contains("editing");
+    saveButton.disabled = n === 0;
+    saveButton.textContent = n ? `Save ${n}` : "Saved";
+}
+
+async function save() {
+    const edits = Object.entries(drafts).map(([id, text]) => {
+        const [notes, key] = id.split("/");
+        return { notes, key, text };
+    });
+    if (!edits.length) return;
+    saveButton.disabled = true;
+    saveButton.textContent = "Saving…";
+    try {
+        const res = await fetch(EDIT_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(edits) });
+        if (!res.ok) throw new Error(await res.text());
+        drafts = {};
+        store.set("drafts", drafts);
+        // The rebuild makes live-server reload; this catches the case where it doesn't.
+        store.set("page", document.querySelectorAll(".snap")[nearest(snapTops())]?.closest("section")?.id);
+        saveButton.textContent = "Saved";
+        setTimeout(() => location.reload(), 4000);
+    } catch (error) {
+        saveButton.disabled = false;
+        saveButton.textContent = "Retry save";
+        console.error("[portfolio] save failed (is build.mjs --watch running?)", error);
+    }
+}
+
+if (local && captions.length) {
+    for (const c of captions) c.dataset.rendered = c.innerHTML;
+    const footerLeft = document.createElement("div");
+    footerLeft.className = "footer-left";
+    infoToggle.replaceWith(footerLeft);
+    editToggle = Object.assign(document.createElement("button"), { type: "button", className: "info-toggle edit-toggle" });
+    editToggle.setAttribute("aria-label", "Edit captions");
+    editToggle.setAttribute("aria-keyshortcuts", "e");
+    editToggle.innerHTML = "<kbd>e</kbd>";
+    saveButton = Object.assign(document.createElement("button"), { type: "button", className: "save-button", hidden: true });
+    footerLeft.append(infoToggle, editToggle, saveButton);
+    editToggle.addEventListener("click", () => setEditing(!document.body.classList.contains("editing")));
+    saveButton.addEventListener("click", save);
+
+    for (const c of captions) {
+        c.addEventListener("input", () => {
+            const text = c.innerText.replace(/\n{3,}/g, "\n\n").trim();
+            if (text === c.dataset.md.trim()) delete drafts[idOf(c)];
+            else drafts[idOf(c)] = text;
+            store.set("drafts", drafts);
+            refreshSave();
+            layoutDetails();
+        });
+        c.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") c.blur();
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.preventDefault(); // saves instead of a line break
+        });
+    }
+    addEventListener("keydown", (e) => {
+        if ((e.metaKey || e.ctrlKey) && (e.key === "s" || e.key === "Enter") && document.body.classList.contains("editing")) {
+            e.preventDefault();
+            save();
+        } else if ((e.key === "e" || e.key === "E") && !e.metaKey && !e.ctrlKey && !e.altKey && !e.target.isContentEditable) {
+            setEditing(!document.body.classList.contains("editing"));
+        }
+    });
+    addEventListener("beforeunload", () => store.set("page", document.querySelectorAll(".snap")[nearest(snapTops())]?.closest("section")?.id));
+}
+
 // ---------- start ----------
 
 function layout() {
@@ -449,4 +589,8 @@ function layout() {
 addEventListener("resize", layout);
 document.fonts.ready.then(layout);
 layout();
-if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+if (local && store.get("editing", false) && editToggle) {
+    setEditing(true);
+    const page = document.getElementById(store.get("page", ""));
+    if (page) scrollTo(0, page.offsetTop);
+} else if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();

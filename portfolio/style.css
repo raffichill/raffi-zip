@@ -10,6 +10,9 @@
     --muted: #8a8a8a;
     --page-pad: 32px;
     --bar: 88px; /* header and footer band */
+    /* Display type scales with the clip size scroll.js sets as --clip-h (684px on a
+       1512 x 860 window, 920px at most): titles 106px there, ~142px at the cap. */
+    --title-size: max(40px, var(--clip-h, 684px) * 0.155);
     --side: var(--page-pad); /* stage inset left and right */
     --icon-gap-ratio: 0.18; /* gap between alt icons, as a share of icon size */
 
@@ -320,6 +323,107 @@ kbd .caret {
     color: var(--ink);
 }
 
+/* ---------- Edit mode (localhost only) ---------- */
+
+.footer-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.info-toggle:disabled {
+    cursor: default;
+    color: var(--muted);
+}
+
+.edit-toggle[aria-pressed="true"],
+.edit-toggle[aria-pressed="true"]:hover {
+    color: var(--ink);
+}
+
+.save-button {
+    margin: 0 0 0 4px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    font-size: 15px;
+    line-height: 20px;
+    cursor: pointer;
+}
+
+.save-button:disabled {
+    color: var(--muted);
+    cursor: default;
+}
+
+/* ---------- Icon captions ---------- */
+
+/* Credits sit a caption gap below the icons and come and go with info mode. */
+.icon-stack {
+    position: relative;
+    --caption-top: calc(100% + 56px);
+    --caption-w: min(40em, 100vw - 2 * var(--side));
+}
+
+/* Same scale as clip captions (scroll.js CAPTION_SCALE), against the page's clip height. */
+.icon-stack .icon-caption {
+    font-size: max(14px, var(--clip-h, 684px) * 0.0222);
+}
+
+/* An empty caption only shows in edit mode, as a prompt. */
+.icon-caption:empty {
+    display: none;
+}
+
+.editing .icon-caption:empty {
+    display: block;
+    min-height: 1.5em;
+}
+
+.editing .icon-caption:empty::before {
+    content: "Credit the icon designers";
+    color: var(--muted);
+}
+
+/* ---------- Project intro ---------- */
+
+.page--intro {
+    display: grid;
+    place-items: center;
+}
+
+.intro {
+    width: min(34em, 100% - 2 * var(--side));
+    font-size: max(20px, var(--clip-h, 684px) * 0.0468);
+    line-height: 1.4;
+    text-align: center;
+    text-wrap: pretty;
+}
+
+/* Editable captions show the notes' markdown; the hairline marks what you can type in. */
+.editing .caption,
+.editing .intro {
+    white-space: pre-wrap;
+    cursor: text;
+    outline: 1px dashed transparent;
+    outline-offset: 10px;
+    border-radius: 6px;
+    corner-shape: superellipse(1.25);
+    transition-property: opacity, transform, filter, outline-color;
+}
+
+.editing .caption:hover,
+.editing .intro:hover {
+    outline-color: color-mix(in srgb, var(--muted) 50%, transparent);
+}
+
+.editing .caption:focus,
+.editing .intro:focus {
+    outline: 1px solid color-mix(in srgb, var(--ink) 35%, transparent);
+}
+
 /* ---------- Pages ---------- */
 
 .page,
@@ -351,7 +455,7 @@ kbd .caret {
 
 .page--title h2 {
     margin: 0;
-    font-size: clamp(40px, 7vw, 112px);
+    font-size: var(--title-size);
     font-weight: 400;
     line-height: 1.05;
     letter-spacing: -0.02em;
@@ -368,7 +472,7 @@ kbd .caret {
 
 .cover {
     text-align: center;
-    font-size: min(clamp(40px, 7vw, 112px), 8.5vh);
+    font-size: min(var(--title-size), 8.5vh); /* all projects plus Start still fit */
     line-height: 1.21;
     letter-spacing: -0.02em;
 }
@@ -393,6 +497,17 @@ kbd .caret {
 .cover .start {
     display: inline-block;
     margin-top: 0.66em;
+}
+
+.page--end .start {
+    margin-top: 0;
+}
+
+/* A single line of display type is box-centered, but its descenders and lowercase
+   mass make it read low (ink measured ~0.065em below center). Lift it to center the ink. */
+.page--title h2,
+.page--end .start {
+    translate: 0 -0.065em;
 }
 
 /* ---------- App icons ---------- */
@@ -502,6 +617,7 @@ kbd .caret {
 }
 
 .caption {
+    font-size: var(--caption-size, 16px);
     position: absolute;
     left: 50%;
     top: var(--caption-top);

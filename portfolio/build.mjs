@@ -21,6 +21,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
+import http from "node:http";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
 
@@ -32,15 +33,27 @@ const out = path.join(here, "index.html");
 const urlBase = "/portfolio/media/";
 
 const VIDEO = /\.(mp4|mov|m4v)$/i;
-const ENCODE_VERSION = 5;
-const ICON_VERSION = 2; // bump to redo icons only // bump to re-encode everything after changing settings
+const ENCODE_VERSION = 6; // bump to re-encode everything after changing settings
+const ICON_VERSION = 2; // bump to redo icons only
 const SIP_FRAME = path.join(process.env.HOME, "Developer/spottedinprod/sip-frame");
-const FRAME_SIZE = 1600; // phone clips render ~1568px tall inside the glass frame
-const WEB_FRAME_SIZE = 1960; // web clips render ~1920px wide inside a thin version of it
+// Clips show at most 920pt tall (scroll.js MAX_CLIP_H). The HD encode covers that on a
+// 2x screen: phones ~1840px tall; web clips at their full ~3020px recording width
+// (920pt tall would want ~3190px, more than the recordings have).
+const FRAME_SIZE = 1880; // frame canvas for phone clips
+const WEB_FRAME_SIZE = 3080; // frame canvas for web clips
+// The SD encode, scaled from the same framed render, serves phones and 1x screens.
+const SD_HEIGHT = { phone: 1000, web: 900 };
+const CRF = { hd: "22", sd: "23" }; // CRF 21 and 24 were indistinguishable on UI text; 22 keeps headroom
 const TITLES = { sip: "Spotted in Prod", floatydo: "FloatyDo" };
 
 // ---------- helpers ----------
 
+const EDIT_PORT = 5052; // localhost edit mode posts captions here (watch mode only)
+// Unchanged outputs are left alone, so watchers (live-server, node --watch) only fire on real changes.
+const writeIfChanged = (file, text) => {
+    if (fs.existsSync(file) && fs.readFileSync(file, "utf8") === text) return;
+    fs.writeFileSync(file, text);
+};
 const esc = (s) =>
     String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const url = (rel) => urlBase + rel.split("/").map(encodeURIComponent).join("/");
@@ -161,14 +174,24 @@ try {
 const posterOf = (video, poster) => run("ffmpeg", ["-v", "error", "-y", "-i", video, "-frames:v", "1",
     "-vf", "scale=in_color_matrix=bt709:in_range=tv:out_color_matrix=bt601:out_range=pc", "-q:v", "3", poster]);
 
-async function ensureMedia(source, outRel, kind, warn, size = 0) {
+// In watch mode, clips whose settings changed keep serving their old encode while the
+// new one runs in the background, so the page (and caption saves) never wait on ffmpeg.
+let deferEncodes = false;
+const pending = new Map(); // outRel -> job
+
+async function ensureMedia(source, outRel, kind, warn, size = 0, now = false) {
     const stat = fs.statSync(source);
     const version = kind === "icon" ? `icon${ICON_VERSION}` : ENCODE_VERSION;
     const stamp = `${version}:${size}:${path.basename(source)}:${stat.size}:${Math.round(stat.mtimeMs)}`;
     const target = path.join(mediaDir, outRel);
     const known = manifest[outRel];
     const outputs = kind === "video" ? [target, target.replace(/\.mp4$/, ".jpg")] : [target];
+    const sdTarget = target.replace(/\.mp4$/, ".sd.mp4");
     if (known?.stamp === stamp && outputs.every((f) => fs.existsSync(f))) return known;
+    if (deferEncodes && !now && kind === "video" && known && outputs.every((f) => fs.existsSync(f))) {
+        if (!pending.has(outRel)) pending.set(outRel, () => ensureMedia(source, outRel, kind, warn, size, true));
+        return known;
+    }
 
     fs.mkdirSync(path.dirname(target), { recursive: true });
     const started = Date.now();
@@ -204,23 +227,35 @@ async function ensureMedia(source, outRel, kind, warn, size = 0) {
         } else {
             // Every clip goes through Connection's SIP Frame glass bezel, then gets cropped to the device.
             const size = landscape ? WEB_FRAME_SIZE : FRAME_SIZE;
-            const framed = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "portfolio-")), "framed.mp4");
+            // Everything renders in scratch and moves into media/ at the end, so the files
+            // the page is serving are never half-written.
+            const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "portfolio-"));
+            const framed = path.join(scratch, "framed.mp4");
+            const hdOut = path.join(scratch, "hd.mp4"), sdOut = path.join(scratch, "sd.mp4");
             const out = await run("python3", [path.join(here, "frame.py"), source, framed, String(size)]);
             const body = JSON.parse(out.trim().split("\n").pop());
             const even = (n) => Math.ceil(n / 2) * 2;
             // A few pixels of white margin so antialiased bezel edges are never trimmed.
             const w = Math.min(size, even(body.width + 8)), h = Math.min(size, even(body.height + 8));
             const crop = `crop=${w}:${h}:${(size - w) / 2}:${(size - h) / 2}`;
-            await run("ffmpeg", ["-v", "error", "-y", "-i", framed, "-an", "-vf", crop, ...x264, "-crf", landscape ? "25" : "23", target]);
-            await posterOf(target, poster);
-            fs.rmSync(path.dirname(framed), { recursive: true, force: true });
+            const sdScale = `scale=-2:${SD_HEIGHT[landscape ? "web" : "phone"]}:flags=lanczos`;
+            await run("ffmpeg", ["-v", "error", "-y", "-i", framed, "-an", "-vf", crop, ...x264, "-crf", CRF.hd, hdOut]);
+            await run("ffmpeg", ["-v", "error", "-y", "-i", framed, "-an", "-vf", `${crop},${sdScale}`, ...x264, "-crf", CRF.sd, sdOut]);
+            await posterOf(hdOut, path.join(scratch, "hd.jpg"));
+            await posterOf(sdOut, path.join(scratch, "sd.jpg"));
+            for (const [from, to] of [["hd.mp4", target], ["sd.mp4", sdTarget], ["hd.jpg", poster], ["sd.jpg", sdTarget.replace(/\.mp4$/, ".jpg")]]) {
+                fs.copyFileSync(path.join(scratch, from), `${to}.tmp`);
+                fs.renameSync(`${to}.tmp`, to);
+            }
+            fs.rmSync(scratch, { recursive: true, force: true });
         }
         const encoded = probe(target);
-        info = { stamp, width: encoded.width, height: encoded.height, landscape };
+        const sd = fs.existsSync(sdTarget) ? probe(sdTarget) : null;
+        info = { stamp, width: encoded.width, height: encoded.height, landscape, ...(sd && { sdHeight: sd.height }) };
     }
     manifest[outRel] = info;
-    fs.writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + "\n");
-    const mb = (fs.statSync(target).size / 1e6).toFixed(1);
+    writeIfChanged(manifestFile, JSON.stringify(manifest, null, 2) + "\n");
+    const mb = (fs.statSync(target).size / 1e6).toFixed(1) + (fs.existsSync(sdTarget) && kind === "video" ? ` + ${(fs.statSync(sdTarget).size / 1e6).toFixed(1)}` : "");
     console.log(`[portfolio]   encoded ${outRel} (${mb}MB, ${((Date.now() - started) / 1000).toFixed(1)}s)`);
     return info;
 }
@@ -230,9 +265,9 @@ function prune(keep) {
     for (const rel of Object.keys(manifest)) {
         if (keep.has(rel)) continue;
         delete manifest[rel];
-        for (const f of [rel, rel.replace(/\.mp4$/, ".jpg")]) fs.rmSync(path.join(mediaDir, f), { force: true });
+        for (const f of [rel, rel.replace(/\.mp4$/, ".jpg"), rel.replace(/\.mp4$/, ".sd.mp4"), rel.replace(/\.mp4$/, ".sd.jpg")]) fs.rmSync(path.join(mediaDir, f), { force: true });
     }
-    fs.writeFileSync(manifestFile, JSON.stringify(manifest, null, 2) + "\n");
+    writeIfChanged(manifestFile, JSON.stringify(manifest, null, 2) + "\n");
     for (const d of fs.existsSync(mediaDir) ? fs.readdirSync(mediaDir) : []) {
         const p = path.join(mediaDir, d);
         if (fs.statSync(p).isDirectory() && fs.readdirSync(p).length === 0) fs.rmdirSync(p);
@@ -255,7 +290,10 @@ async function loadProject(dir, warn, keep) {
         const rel = `${dir}/${file.replace(VIDEO, ".mp4")}`;
         keep.add(rel);
         const info = await ensureMedia(path.join(root, file), rel, "video", warn);
-        clips.push({ key: file.replace(VIDEO, ""), src: url(rel), poster: url(rel.replace(/\.mp4$/, ".jpg")), ...info });
+        // ?v= changes with every encode, so the CDN can cache media forever.
+        const v = `?v=${createHash("sha1").update(info.stamp).digest("hex").slice(0, 8)}`;
+        const sd = info.sdHeight ? { srcSd: url(rel.replace(/\.mp4$/, ".sd.mp4")) + v, posterSd: url(rel.replace(/\.mp4$/, ".sd.jpg")) + v } : {};
+        clips.push({ key: file.replace(VIDEO, ""), src: url(rel) + v, poster: url(rel.replace(/\.mp4$/, ".jpg")) + v, ...sd, ...info });
     }
 
     const notesFile = files.find((f) => f.endsWith(".md"));
@@ -341,13 +379,17 @@ async function loadProject(dir, warn, keep) {
     }
 
     for (const key of notes.views.keys()) {
+        if (ICON_KEYS.includes(key)) continue;
         if (!clips.some((c) => c.key.toLowerCase() === key)) warn(`${dir}: "## ${key}" matches no clip`);
     }
 
     return {
+        dir,
         slug,
         title: notes.title || titleOf(slug),
         cover: notes.cover,
+        intro: notes.intro,
+        iconNotes: { icon: notes.views.get("icon") ?? "", alts: notes.views.get("alts") ?? "" },
         lead: leadUrl,
         icons: iconUrls,
         iconCols: setCols,
@@ -360,11 +402,16 @@ async function loadProject(dir, warn, keep) {
 function clipHtml(c) {
     const kind = c.landscape ? "web" : "phone";
     const ar = (c.width / c.height).toFixed(4);
-    return `<div class="clip clip--${kind}" data-ar="${ar}"><video data-src="${c.src}" data-poster="${c.poster}" muted loop playsinline preload="none" width="${c.width}" height="${c.height}"></video></div>`;
+    return `<div class="clip clip--${kind}" data-ar="${ar}"><video data-src="${c.src}" data-poster="${c.poster}"${c.srcSd ? ` data-src-sd="${c.srcSd}" data-poster-sd="${c.posterSd}" data-sd-h="${c.sdHeight}"` : ""} muted loop playsinline preload="none" width="${c.width}" height="${c.height}"></video></div>`;
 }
 
 // Title page, icon page, then one page per clip. Info mode shrinks each clip
 // up to make room for its description.
+// "## icon" and "## alts" in the notes caption the icon pages (designer credits).
+const ICON_KEYS = ["icon", "alts"];
+const iconCaption = (p, key) =>
+    `<div class="caption words icon-caption" data-notes="${p.dir}" data-key="${key}" data-md="${esc(p.iconNotes[key])}">${markdown(p.iconNotes[key])}</div>`;
+
 function viewsHtml(projects) {
     // Cover: every project, then Start, in the title-page type.
     const views = [`<section class="page page--cover" id="cover" data-project="cover" aria-label="Projects">
@@ -381,19 +428,31 @@ function viewsHtml(projects) {
     <div class="snap"></div>
     <h2>${esc(p.title)}</h2>
 </section>`);
+        // One paragraph on the project, between its title and its icon.
+        const intro = p.intro || `Placeholder text for ${p.cover || p.title}: a paragraph on what the project is and what you did on it.`;
+        views.push(`<section class="page page--intro" id="${p.slug}-about" data-project="${p.slug}" aria-label="About ${esc(p.title)}">
+    <div class="snap"></div>
+    <div class="intro words" data-notes="${p.dir}" data-key="intro" data-md="${esc(intro)}">${markdown(intro)}</div>
+</section>`);
         if (p.lead) {
             views.push(`<section class="page page--icons" id="${p.slug}-icon" data-project="${p.slug}" aria-label="${esc(p.title)} icon">
     <div class="snap"></div>
-    <div class="icons" style="--count:1">
-        <img class="icon" data-src="${p.lead}" alt="" width="1" height="1" />
+    <div class="icon-stack">
+        <div class="icons" style="--count:1">
+            <img class="icon" data-src="${p.lead}" alt="" width="1" height="1" />
+        </div>
+        ${iconCaption(p, "icon")}
     </div>
 </section>`);
         }
         if (p.icons.length) {
             views.push(`<section class="page page--icons" id="${p.slug}-alts" data-project="${p.slug}" aria-label="${esc(p.title)} alternate icons">
     <div class="snap"></div>
+    <div class="icon-stack">
+    ${iconCaption(p, "alts")}
     <div class="icons" style="--count:${p.icons.length}"${p.iconCols ? ` data-cols="${p.iconCols}"` : ""}>
         ${p.icons.map((src) => (src ? `<img class="icon" data-src="${src}" alt="" width="1" height="1" />` : `<span class="icon icon--empty"></span>`)).join("\n        ")}
+    </div>
     </div>
 </section>`);
         }
@@ -402,11 +461,16 @@ function viewsHtml(projects) {
     <div class="snap"></div>
     <div class="sticky">
         ${clipHtml(v.clip)}
-        <div class="caption words">${markdown(v.body)}</div>
+        <div class="caption words" data-notes="${p.dir}" data-key="${v.clip.key}" data-md="${esc(v.body)}">${markdown(v.body)}</div>
     </div>
 </section>`);
         }
     }
+    // Last page: back to the cover, in the cover's type.
+    views.push(`<section class="page page--cover page--end" id="end" data-project="end" aria-label="End">
+    <div class="snap"></div>
+    <nav class="cover"><a class="start" href="#cover">Back to top</a></nav>
+</section>`);
     return views.join("\n");
 }
 
@@ -484,12 +548,13 @@ async function build() {
     const projects = [];
     for (const dir of dirs) projects.push(await loadProject(dir, warn, keep));
     prune(keep);
-    fs.writeFileSync(out, page(projects));
+    writeIfChanged(out, page(projects));
     const views = projects.reduce((n, p) => n + 1 + (p.lead ? 1 : 0) + (p.icons.length ? 1 : 0) + p.views.length, 1);
     console.log(`[portfolio] ${new Date().toLocaleTimeString()} built ${projects.length} projects, ${views} pages`);
     for (const w of warnings) console.warn(`[portfolio]   ${w}`);
 }
 
+deferEncodes = process.argv.includes("--watch");
 await build();
 
 if (process.argv.includes("--watch")) {
@@ -503,4 +568,91 @@ if (process.argv.includes("--watch")) {
         }, 300);
     });
     console.log("[portfolio] watching portfolio/projects");
+    serveEdits();
+    // Re-encodes run one at a time after the page is up; one rebuild when they finish.
+    let encoding = false;
+    const drain = async () => {
+        if (encoding || !pending.size) return;
+        encoding = true;
+        console.log(`[portfolio] re-encoding ${pending.size} clip${pending.size === 1 ? "" : "s"} in the background`);
+        while (pending.size) {
+            const [rel, job] = pending.entries().next().value;
+            try {
+                await job();
+            } catch (e) {
+                console.error(`[portfolio] ${rel}: ${e.message}`);
+            }
+            pending.delete(rel);
+        }
+        encoding = false;
+        running = running.then(build).catch((e) => console.error("[portfolio]", e.message));
+    };
+    setInterval(drain, 2000);
+}
+
+// ---------- edit mode (localhost only) ----------
+
+// Replace the body under "## key" in a project's notes, or append the section.
+function writeCaption(dir, key, text) {
+    const root = path.join(projectsDir, dir);
+    const file = path.join(root, fs.readdirSync(root).find((f) => f.endsWith(".md")) ?? `${slugOf(dir)}.md`);
+    const src = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : `# ${titleOf(slugOf(dir))}\n`;
+    const body = text.replace(/\r/g, "").trim();
+    if (key === "intro") {
+        // The intro is the head's free text, after the title and settings lines.
+        const split = src.search(/^##[ \t]+/m);
+        const head = split < 0 ? src : src.slice(0, split);
+        const rest = split < 0 ? "" : src.slice(split);
+        const old = parseNotes(head).intro;
+        const kept = old ? head.slice(0, head.lastIndexOf(old)) + head.slice(head.lastIndexOf(old) + old.length) : head;
+        fs.writeFileSync(file, `${kept.trimEnd()}\n\n${body ? `${body}\n\n` : ""}${rest}`);
+        return;
+    }
+    const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const heading = new RegExp(`^##[ \\t]+${escaped}(\\.\\w+)?[ \\t]*$`, "im").exec(src);
+    if (!heading) {
+        fs.writeFileSync(file, `${src.trimEnd()}\n\n## ${key}\n\n${body}\n`);
+        return;
+    }
+    const start = heading.index + heading[0].length;
+    const next = src.slice(start).search(/^##[ \t]+/m);
+    const end = next < 0 ? src.length : start + next;
+    const tail = next < 0 ? "\n" : "\n\n";
+    fs.writeFileSync(file, src.slice(0, start) + `\n\n${body}${body ? tail : ""}` + src.slice(end));
+}
+
+// POST /captions [{ notes, key, text }]: writes captions into the project notes; the
+// watcher then rebuilds index.html and live-server reloads the page.
+function serveEdits() {
+    const ALLOWED = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+    const SAFE = /^[\w-]+$/;
+    http.createServer((req, res) => {
+        const origin = req.headers.origin ?? "";
+        if (ALLOWED.test(origin)) {
+            res.setHeader("Access-Control-Allow-Origin", origin);
+            res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+        }
+        if (req.method === "OPTIONS") return res.end();
+        if (req.method !== "POST" || req.url !== "/captions" || !ALLOWED.test(origin)) {
+            res.statusCode = 404;
+            return res.end();
+        }
+        let data = "";
+        req.on("data", (c) => (data += c));
+        req.on("end", () => {
+            try {
+                const edits = JSON.parse(data);
+                for (const { notes, key, text } of edits) {
+                    if (!SAFE.test(notes) || !SAFE.test(key) || typeof text !== "string") throw new Error(`refusing ${notes}/${key}`);
+                    if (!fs.statSync(path.join(projectsDir, notes)).isDirectory()) throw new Error(`no project ${notes}`);
+                    writeCaption(notes, key, text);
+                }
+                console.log(`[portfolio] saved ${edits.length} caption${edits.length === 1 ? "" : "s"}`);
+                res.end("ok");
+            } catch (e) {
+                res.statusCode = 400;
+                res.end(e.message);
+            }
+        });
+    }).listen(EDIT_PORT, "127.0.0.1", () => console.log(`[portfolio] edit saves on 127.0.0.1:${EDIT_PORT}`));
 }
