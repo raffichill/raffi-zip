@@ -170,6 +170,8 @@ kbd {
     overflow: clip; /* row fills meet the rounded corners */
     width: 220px;
     font-size: 15px; /* 1px under the page text */
+    -webkit-user-select: none; /* a control, not text: no selection on click or double-click */
+    user-select: none;
     border: 0;
     border-radius: 14px;
     corner-shape: superellipse(1.25);
@@ -213,13 +215,6 @@ kbd {
     flex: 0 1 auto;
 }
 
-@media (hover: hover) {
-    .sections .group-row a:hover {
-        text-decoration: underline;
-        text-decoration-thickness: 1px;
-        text-underline-offset: 3px;
-    }
-}
 
 .chevron {
     margin-left: auto;
@@ -315,14 +310,14 @@ kbd .caret {
     text-decoration: none;
 }
 
-/* The list's first and last rows get 2px more room inside them, against the edges. */
+/* The list's first and last rows get 4px more room inside them, against the edges. */
 .sections > .group:first-child .group-row > :is(a, .name) {
-    padding-top: 8px;
+    padding-top: 10px;
 }
 
 .sections > .group:last-child:not(.is-open) .group-row > :is(a, .name),
 .sections > .group:last-child .subs a:last-child {
-    padding-bottom: 8px;
+    padding-bottom: 10px;
 }
 
 /* One hover fill per row, spanning the full width (the chevron is part of the row).
@@ -722,6 +717,11 @@ kbd .caret {
 
     footer {
         display: none;
+    }
+
+    /* The sections list sits 4px lower and 4px further right on phones. */
+    .sections {
+        inset: calc(var(--bar) - 14px) calc(var(--popover-right, calc(var(--page-pad) - 5px)) - 4px) auto auto;
     }
 
     .page--title,
