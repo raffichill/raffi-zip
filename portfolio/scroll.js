@@ -455,7 +455,7 @@ const cancelSpring = () => {
     Object.assign(spring, { frame: 0, target: null, velocity: 0 });
     root.style.scrollSnapType = "";
 };
-addEventListener("touchstart", () => (stepper.clear(), cancelSpring()), { passive: true });
+addEventListener("touchstart", () => (stepper.clear(), cancelSpring(), restoreMain()), { passive: true });
 
 addEventListener("keydown", (e) => {
     if (e.target.isContentEditable) return; // typing in a caption
@@ -481,6 +481,20 @@ infoToggle.addEventListener("click", toggleInfo);
 document.querySelectorAll(".arrow").forEach((b) => b.addEventListener("click", () => step(Number(b.dataset.step))));
 
 // Mobile has no pages: glide the spring to any scroll position.
+// Long glides would race past whole projects at hundreds of px a frame, which reads
+// as strobing. Past LONG_GLIDE screens, the page fades out, jumps to LANDING_RUN of a
+// screen short of the target, and glides that last stretch as it fades back in.
+const LONG_GLIDE = 1.5;
+const LANDING_RUN = 0.6;
+const FADE_OUT = 120, FADE_IN = 260; // ms
+const main = document.querySelector("main");
+let fadeToken = 0;
+function fadeMain(opacity, ms) {
+    main.style.transition = `opacity ${ms}ms cubic-bezier(0.32, 0.72, 0, 1)`;
+    main.style.opacity = opacity;
+}
+const restoreMain = () => (fadeToken++, fadeMain("", FADE_IN));
+
 function startSpring() {
     if (spring.frame) return;
     spring.pos = scrollY;
@@ -492,14 +506,29 @@ function startSpring() {
 function glide(y) {
     dockGesture = false; // the scroll that follows is ours, not the reader's
     const max = root.scrollHeight - innerHeight;
-    spring.target = Math.max(0, Math.min(max, Math.round(y)));
+    const target = Math.max(0, Math.min(max, Math.round(y)));
+    spring.target = target;
     spring.k = KEY_STIFFNESS;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        scrollTo(0, spring.target);
+        scrollTo(0, target);
         spring.target = null;
         return;
     }
-    startSpring();
+    const dist = target - scrollY;
+    if (Math.abs(dist) <= innerHeight * LONG_GLIDE) return startSpring();
+    // Long: stop where we are, fade, jump close, then glide in.
+    cancelAnimationFrame(spring.frame);
+    spring.frame = 0;
+    const token = ++fadeToken;
+    fadeMain(0, FADE_OUT);
+    setTimeout(() => {
+        if (token !== fadeToken) return; // the reader took over
+        scrollTo(0, target - Math.sign(dist) * innerHeight * LANDING_RUN);
+        dockGesture = false;
+        spring.target = target;
+        startSpring();
+        fadeMain("", FADE_IN);
+    }, FADE_OUT);
 }
 
 // On phones a project's title lands a little above a quarter of the way down the screen.
