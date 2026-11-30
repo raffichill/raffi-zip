@@ -526,6 +526,16 @@ const page = (projects) => `<!doctype html>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
         <title>Portfolio · Raffi Chilingaryan</title>
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content="Portfolio · Raffi Chilingaryan" />
+        <meta property="og:url" content="https://www.raffi.zip/portfolio/" />
+        <meta property="og:image" content="https://www.raffi.zip/assets/cover-image.png" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content="Portfolio · Raffi Chilingaryan" />
+        <meta name="twitter:image" content="https://www.raffi.zip/assets/cover-image.png" />
+        <meta name="twitter:site" content="@raffichill" />
         <link rel="icon" type="image/png" href="/assets/favicon.png" />
         <link rel="preload" href="/assets/fonts/GeistSerifVF.woff2" as="font" type="font/woff2" crossorigin />
         <link rel="stylesheet" href="/portfolio/style.css?v=${assetVersion("style.css")}" />
