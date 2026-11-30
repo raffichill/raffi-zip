@@ -7,3 +7,4 @@ portfolio/README.md
 portfolio/build.mjs
 portfolio/frame.py
 portfolio/media/manifest.json
+portfolio/editor.js

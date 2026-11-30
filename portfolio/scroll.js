@@ -441,7 +441,7 @@ const stepper = createSnapWheelStepper({
 addEventListener(
     "wheel",
     (e) => {
-        if (e.ctrlKey || e.target.closest?.("#sections")) return;
+        if (e.ctrlKey || e.target.closest?.("#sections, .editor")) return;
         e.preventDefault();
         stepper.wheel(Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY, e);
     },
@@ -708,7 +708,13 @@ if (local && captions.length) {
     editToggle.setAttribute("aria-keyshortcuts", "e");
     editToggle.innerHTML = "<kbd>e</kbd>";
     saveButton = Object.assign(document.createElement("button"), { type: "button", className: "save-button", hidden: true });
-    footerLeft.append(infoToggle, editToggle, saveButton);
+    // L opens the copy editor (editor.js): every caption and intro in one list.
+    const editorToggle = Object.assign(document.createElement("button"), { type: "button", className: "info-toggle edit-toggle" });
+    editorToggle.setAttribute("aria-label", "Open copy editor");
+    editorToggle.setAttribute("aria-keyshortcuts", "l");
+    editorToggle.innerHTML = "<kbd>l</kbd>";
+    import("/portfolio/editor.js").then((editor) => editorToggle.addEventListener("click", () => editor.toggle()));
+    footerLeft.append(infoToggle, editToggle, editorToggle, saveButton);
     editToggle.addEventListener("click", () => setEditing(!document.body.classList.contains("editing")));
     saveButton.addEventListener("click", save);
 

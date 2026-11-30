@@ -18,6 +18,10 @@ projects/01-sip/
 
 To add a clip, drop the raw recording into the folder with a number prefix, then add a matching `## name` section.
 
+Clips play in the order of their `## name` sections; clips without a section follow in file-name order.
+
+On localhost, **L** (or the `l` key in the footer) opens the copy editor: every clip's name and description in rows on the left with the active clip playing on the right, and an Intros tab with every project paragraph. Drag a row's handle to reorder clips within a project. Save (Cmd+S) writes the notes through `build.mjs --watch`; the editor reopens where you left it after the reload. `editor.js` never ships to the live site.
+
 ## Running
 
 ```sh

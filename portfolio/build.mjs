@@ -393,8 +393,16 @@ async function loadProject(dir, warn, keep) {
         lead: leadUrl,
         icons: iconUrls,
         iconCols: setCols,
-        views: clips.map((clip) => ({ clip, body: notes.views.get(clip.key.toLowerCase()) ?? "" })),
+        views: orderClips(clips, notes.views).map((clip) => ({ clip, body: notes.views.get(clip.key.toLowerCase()) ?? "" })),
     };
+}
+
+// Clips play in the order of their "## name" sections in the notes (the editor's drag
+// sort rewrites that order); clips without a section follow in file-name order.
+function orderClips(clips, views) {
+    const rank = new Map([...views.keys()].map((k, i) => [k, i]));
+    const at = (c) => rank.get(c.key.toLowerCase()) ?? Infinity;
+    return clips.map((c, i) => [c, i]).sort(([a, i], [b, j]) => at(a) - at(b) || i - j).map(([c]) => c);
 }
 
 // ---------- page ----------
@@ -638,6 +646,28 @@ function writeCaption(dir, key, text) {
     fs.writeFileSync(file, src.slice(0, start) + `\n\n${body}${body ? tail : ""}` + src.slice(end));
 }
 
+// Reorder a project's clip sections to match keys; other sections (icon, alts) keep their slots.
+function writeOrder(dir, keys) {
+    const root = path.join(projectsDir, dir);
+    const file = path.join(root, fs.readdirSync(root).find((f) => f.endsWith(".md")) ?? `${slugOf(dir)}.md`);
+    const src = fs.readFileSync(file, "utf8");
+    const split = src.search(/^##[ \t]+/m);
+    if (split < 0) return;
+    const head = src.slice(0, split);
+    const sections = src.slice(split).split(/^(?=##[ \t]+)/m);
+    const keyOf = (sec) => sec.match(/^##[ \t]+(.+)$/m)[1].trim().replace(VIDEO, "").toLowerCase();
+    const wanted = keys.map((k) => k.toLowerCase());
+    const moving = sections.filter((sec) => wanted.includes(keyOf(sec)));
+    moving.sort((a, b) => wanted.indexOf(keyOf(a)) - wanted.indexOf(keyOf(b)));
+    // Clips that have no section yet get an empty one in place, so their position sticks.
+    for (const k of keys) if (!moving.some((sec) => keyOf(sec) === k.toLowerCase())) moving.splice(keys.indexOf(k), 0, `## ${k}\n\n`);
+    let i = 0;
+    const out = sections.map((sec) => (wanted.includes(keyOf(sec)) ? moving[i++] : sec));
+    while (i < moving.length) out.push(moving[i++]);
+    const body = out.map((sec) => sec.trimEnd() + "\n").join("\n");
+    fs.writeFileSync(file, head + body);
+}
+
 // POST /captions [{ notes, key, text }]: writes captions into the project notes; the
 // watcher then rebuilds index.html and live-server reloads the page.
 function serveEdits() {
@@ -650,7 +680,7 @@ function serveEdits() {
             res.setHeader("Access-Control-Allow-Headers", "Content-Type");
         }
         if (req.method === "OPTIONS") return res.end();
-        if (req.method !== "POST" || req.url !== "/captions" || !ALLOWED.test(origin)) {
+        if (req.method !== "POST" || !["/captions", "/order"].includes(req.url) || !ALLOWED.test(origin)) {
             res.statusCode = 404;
             return res.end();
         }
@@ -659,6 +689,15 @@ function serveEdits() {
         req.on("end", () => {
             try {
                 const edits = JSON.parse(data);
+                if (req.url === "/order") {
+                    for (const { notes, keys } of edits) {
+                        if (!SAFE.test(notes) || !Array.isArray(keys) || !keys.every((k) => SAFE.test(k))) throw new Error(`refusing ${notes}`);
+                        if (!fs.statSync(path.join(projectsDir, notes)).isDirectory()) throw new Error(`no project ${notes}`);
+                        writeOrder(notes, keys);
+                    }
+                    console.log(`[portfolio] reordered ${edits.length} project${edits.length === 1 ? "" : "s"}`);
+                    return res.end("ok");
+                }
                 for (const { notes, key, text } of edits) {
                     if (!SAFE.test(notes) || !SAFE.test(key) || typeof text !== "string") throw new Error(`refusing ${notes}/${key}`);
                     if (!fs.statSync(path.join(projectsDir, notes)).isDirectory()) throw new Error(`no project ${notes}`);
