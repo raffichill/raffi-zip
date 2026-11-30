@@ -2,23 +2,23 @@
 
 alts: none
 
-An opinionated exercise routine planner designed to help users visualize their routine across all modalities of exercise. I did 100% of the design and development.
+An opinionated exercise planner designed to help users visualize their routine across all modalities of exercise. Solo designed and developed.
 
-## 01-splits-activities
+## 04-splits-activity-map: Exercise modalities
 
-Browse activities and add them as recurring routine items
+Visualize effort across four modalities (muscle, motor, motion, spot) to keep your routine balanced.
 
-## 02-splits-today
+## 01-splits-activities: Activity manager
 
-Shared element navigation across today, history, and detail views
+Browse activities and add them as recurring routine items.
+
+## 02-splits-today: Shared element navigation
+
+Navigation transitions across today, history, and detail views.
 
 ## 03-splits-catch-up-cards
 
-Catch up cards for activities synced via HealthKit
-
-## 04-splits-activity-map
-
-Visualize effort across four modalities (muscle, motor, motion, spot) to keep your routine balanced
+Catch up cards for activities synced via HealthKit.
 
 ## icon
 

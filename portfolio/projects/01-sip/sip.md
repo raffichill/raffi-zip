@@ -6,69 +6,69 @@ Spotted in Prod (SIP) is a community platform and archival resource for design-m
 
 Collaborators: Neesh Kancharla, Joseph Smith, Lochie Axon, Luke Nittmann, Qasim Iqbal, Valerie Cheng, and Emirhan Ugurlu
 
-## 01-sip-home-feed
+## 01-sip-home-feed: Home
 
 The SIP home feed allows users to branch quickly into whichever area of the site they are most interested in.
 
-## 02-sip-search
-
-Semantic search across users, apps, clip names, tags, and jobs.
-
 ## 03-sip-profiles
 
-SIP profiles allow you to browse a user's taste and shipped work.
+SIP profiles allow you to browse a contributor's shipped work right next to their home setup and favorite apps.
 
-## 04-sip-clip-detail
+## 04-sip-clip-detail: Focus view
 
-The focus view dialogue allows users to traverse a collection (app, tag, profile) 1 clip at a time.
+The focus view dialogue allows users to traverse a collection (app, tag, profile) one clip at a time.
+
+## 02-sip-search: Search box
+
+Semantic search across users, apps, clip names, tags, and jobs.
 
 ## 05-sip-back-navigation
 
 Robust back navigation allows users to go down rabbit holes with confidence.
 
+## 07-sip-affordances: Header affordances
+
+Sliding panels for notifications and account management, and a fun "roll the dice" easter egg.
+
 ## 06-sip-setups-microsite
 
 Setups: a microsite for exploring and commenting on the 400+ home screens uploaded by SIP users.
 
-## 07-sip-affordances
+## 09-sip-spotlight: Spotlight microsite
 
-Sliding panels and a "roll the dice" feature.
+Spotlight: a microsite highlighting some of the most creative builders on SIP.
 
-## 08-sip-discovery
+## 08-sip-discovery: Clips grid
 
 Hover interaction on the clips grid (default and collection views).
-
-## 09-sip-spotlight
-
-Spotlight: microsite highlighting some of the most creative builders on SIP.
 
 ## 10-sip-app-leaderboard
 
 The app leaderboard can be filtered by timeframe and status.
 
-## 11-sip-edit-profile
+## 12-sip-profile-tabs: Edit profile
+
+Users can manage their uploads, curations, and favorite apps via the profile editor.
+
+## 11-sip-edit-profile: App globe
 
 A spinning globe of the apps you love to make self expression feel a bit more fun.
 
-## 12-sip-profile-tabs
+## 13-sip-mobile-nav: Mobile navigation
 
-Manage your uploads, curations, and favorite apps via the profile editor
-
-## 13-sip-mobile-nav
-
-Gesture-first mobile navigation
+Gesture-first mobile navigation.
 
 ## 14-sip-mobile-search
 
 Mobile search. Inspired by Jordan Amblin's Raycast mobile search interaction.
 
-## 15-sip-mobile-profile
+## 15-sip-mobile-profile: Mobile header morph
 
-Profile header morph
+Profile header morph.
 
 ## 16-sip-mobile-leaderboard
 
-App/Builder leaderboards + profile traversal
+App/Builder leaderboards + profile traversal.
 
 ## icon
 
