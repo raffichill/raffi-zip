@@ -889,9 +889,9 @@ kbd .caret {
         translate: none;
     }
 
-    /* Room under the last line: the dock (48px icons + 20px padding, 12px off the
-       bottom) plus a group gap of clear space above it. */
+    /* Room under the last line. With the dock back, restore the dock's height too:
+       calc(48px + 20px + 12px + var(--gap-group) + env(safe-area-inset-bottom)). */
     main {
-        padding-bottom: calc(48px + 20px + 12px + var(--gap-group) + env(safe-area-inset-bottom));
+        padding-bottom: calc(var(--gap-group) + env(safe-area-inset-bottom));
     }
 }
