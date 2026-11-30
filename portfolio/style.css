@@ -779,6 +779,7 @@ kbd .caret {
     /* One continuous column: no pages, no snapping, no controls; captions always shown. */
     html {
         scroll-snap-type: none;
+        overscroll-behavior-y: auto; /* phones bounce at the top and bottom; desktop paging stays bounce-free */
     }
 
     footer {
