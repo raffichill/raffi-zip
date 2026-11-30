@@ -43,7 +43,11 @@ const FRAME_SIZE = 1880; // frame canvas for phone clips
 const WEB_FRAME_SIZE = 3080; // frame canvas for web clips
 // The SD encode, scaled from the same framed render, serves phones and 1x screens.
 const SD_HEIGHT = { phone: 1000, web: 900 };
-const CRF = { hd: "22", sd: "23" }; // CRF 21 and 24 were indistinguishable on UI text; 22 keeps headroom
+const CRF = { hd: "22", sd: "23" };
+// Phones get their own lighter encode, made from the HD one: smaller and 30 fps. Clips
+// there are small and never scrubbed, and fewer decoded pixels keep iOS from stalling.
+const MOBILE_VERSION = 1;
+const MOBILE_HEIGHT = { phone: 960, web: 640 }; // CRF 21 and 24 were indistinguishable on UI text; 22 keeps headroom
 const TITLES = { sip: "Spotted in Prod", floatydo: "FloatyDo" };
 
 // ---------- helpers ----------
@@ -264,12 +268,43 @@ async function ensureMedia(source, outRel, kind, warn, size = 0, now = false) {
     return info;
 }
 
+// The phone encode, made from the finished HD encode whenever that changes.
+async function ensureMobile(rel, info) {
+    const key = `${rel}#m`;
+    const stamp = `m${MOBILE_VERSION}:${info.stamp}`;
+    const hd = path.join(mediaDir, rel);
+    const target = hd.replace(/\.mp4$/, ".m.mp4");
+    const poster = target.replace(/\.mp4$/, ".jpg");
+    if (manifest[key]?.stamp === stamp && fs.existsSync(target) && fs.existsSync(poster)) return true;
+    if (deferEncodes) {
+        if (!pending.has(key)) pending.set(key, () => ensureMobileNow(hd, target, poster, info, key, stamp));
+        return manifest[key] && fs.existsSync(target);
+    }
+    await ensureMobileNow(hd, target, poster, info, key, stamp);
+    return true;
+}
+
+async function ensureMobileNow(hd, target, poster, info, key, stamp) {
+    const height = MOBILE_HEIGHT[info.landscape ? "web" : "phone"];
+    const started = Date.now();
+    await run("ffmpeg", ["-v", "error", "-y", "-i", hd, "-an", "-vf", `fps=30,scale=-2:${height}:flags=lanczos`,
+        "-c:v", "libx264", "-preset", "slow", "-pix_fmt", "yuv420p", "-profile:v", "high",
+        "-color_primaries", "bt709", "-color_trc", "iec61966-2-1", "-colorspace", "bt709", "-movflags", "+faststart",
+        "-crf", "25", `${target}.tmp.mp4`]);
+    fs.renameSync(`${target}.tmp.mp4`, target);
+    await posterOf(target, poster);
+    manifest[key] = { stamp };
+    writeIfChanged(manifestFile, JSON.stringify(manifest, null, 2) + "\n");
+    console.log(`[portfolio]   encoded ${key} (${(fs.statSync(target).size / 1e6).toFixed(1)}MB, ${((Date.now() - started) / 1000).toFixed(1)}s)`);
+}
+
 // Remove encodes whose source is gone.
 function prune(keep) {
     for (const rel of Object.keys(manifest)) {
-        if (keep.has(rel)) continue;
+        if (keep.has(rel.replace(/#m$/, ""))) continue;
         delete manifest[rel];
-        for (const f of [rel, rel.replace(/\.mp4$/, ".jpg"), rel.replace(/\.mp4$/, ".sd.mp4"), rel.replace(/\.mp4$/, ".sd.jpg")]) fs.rmSync(path.join(mediaDir, f), { force: true });
+        if (rel.endsWith("#m")) continue;
+        for (const f of [rel, rel.replace(/\.mp4$/, ".jpg"), rel.replace(/\.mp4$/, ".sd.mp4"), rel.replace(/\.mp4$/, ".sd.jpg"), rel.replace(/\.mp4$/, ".m.mp4"), rel.replace(/\.mp4$/, ".m.jpg")]) fs.rmSync(path.join(mediaDir, f), { force: true });
     }
     writeIfChanged(manifestFile, JSON.stringify(manifest, null, 2) + "\n");
     for (const d of fs.existsSync(mediaDir) ? fs.readdirSync(mediaDir) : []) {
@@ -297,6 +332,7 @@ async function loadProject(dir, warn, keep) {
         // ?v= changes with every encode, so the CDN can cache media forever.
         const v = `?v=${createHash("sha1").update(info.stamp).digest("hex").slice(0, 8)}`;
         const sd = info.sdHeight ? { srcSd: url(rel.replace(/\.mp4$/, ".sd.mp4")) + v, posterSd: url(rel.replace(/\.mp4$/, ".sd.jpg")) + v } : {};
+        if (await ensureMobile(rel, info)) Object.assign(sd, { srcM: url(rel.replace(/\.mp4$/, ".m.mp4")) + v, posterM: url(rel.replace(/\.mp4$/, ".m.jpg")) + v });
         clips.push({ key: file.replace(VIDEO, ""), src: url(rel) + v, poster: url(rel.replace(/\.mp4$/, ".jpg")) + v, ...sd, ...info });
     }
 
@@ -415,7 +451,7 @@ function orderClips(clips, views) {
 function clipHtml(c) {
     const kind = c.landscape ? "web" : "phone";
     const ar = (c.width / c.height).toFixed(4);
-    return `<div class="clip clip--${kind}" data-ar="${ar}"><video data-src="${c.src}" data-poster="${c.poster}"${c.srcSd ? ` data-src-sd="${c.srcSd}" data-poster-sd="${c.posterSd}" data-sd-h="${c.sdHeight}"` : ""} muted loop playsinline preload="none" width="${c.width}" height="${c.height}"></video></div>`;
+    return `<div class="clip clip--${kind}" data-ar="${ar}"><video data-src="${c.src}" data-poster="${c.poster}"${c.srcSd ? ` data-src-sd="${c.srcSd}" data-poster-sd="${c.posterSd}" data-sd-h="${c.sdHeight}"` : ""}${c.srcM ? ` data-src-m="${c.srcM}" data-poster-m="${c.posterM}"` : ""} muted loop playsinline preload="none" width="${c.width}" height="${c.height}"></video></div>`;
 }
 
 // Title page, icon page, then one page per clip. Info mode shrinks each clip

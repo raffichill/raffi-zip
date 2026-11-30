@@ -153,16 +153,27 @@ function primePosters(section) {
         el.removeAttribute("data-src");
     }
     for (const v of section.querySelectorAll("video[data-poster]")) {
-        v.poster = useSd(v) ? v.dataset.posterSd : v.dataset.poster;
+        v.poster = root.clientWidth < MOBILE_W && v.dataset.posterM ? v.dataset.posterM : useSd(v) ? v.dataset.posterSd : v.dataset.poster;
         v.removeAttribute("data-poster");
     }
 }
 
 function primeVideo(section) {
     for (const v of section.querySelectorAll("video[data-src]")) {
-        v.src = useSd(v) ? v.dataset.srcSd : v.dataset.src;
-        v.removeAttribute("data-src");
+        if (v.getAttribute("src")) continue;
+        v.src = root.clientWidth < MOBILE_W && v.dataset.srcM ? v.dataset.srcM : useSd(v) ? v.dataset.srcSd : v.dataset.src;
         v.preload = "auto";
+    }
+}
+
+// Phones scroll freely through every clip; iOS falls behind when dozens of videos stay
+// loaded (clips stall and show no frame as they scroll in). Clips well out of range
+// let go of their video and show their poster (frame one) until they come back.
+function releaseVideo(section) {
+    for (const v of section.querySelectorAll("video[src]")) {
+        v.pause();
+        v.removeAttribute("src");
+        v.load();
     }
 }
 
@@ -209,8 +220,12 @@ function update() {
     // Load anything within 1.5 screens.
     for (const s of sections) {
         const r = s.getBoundingClientRect();
-        if (r.top < vh * 2.5 && r.bottom > -vh * 1.5) primePosters(s);
-        if (r.top < vh * 2 && r.bottom > -vh) primeVideo(s);
+        if (r.top < vh * 6 && r.bottom > -vh * 4) primePosters(s);
+        if (root.clientWidth < MOBILE_W) {
+            // Phones: load well ahead of a flick, let go only far out of range.
+            if (r.top < vh * 4 && r.bottom > -vh * 2) primeVideo(s);
+            else if (r.top > vh * 6 || r.bottom < -vh * 4) releaseVideo(s);
+        } else if (r.top < vh * 2 && r.bottom > -vh) primeVideo(s);
     }
     // The section under the middle of the screen owns the footer.
     const mid = sections.find((s) => {
