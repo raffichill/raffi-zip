@@ -9,7 +9,11 @@ const pageLinks = [...popover.querySelectorAll(".subs a")];
 const dockLinks = [...document.querySelectorAll(".dock a")];
 const count = document.querySelector(".count");
 const infoToggle = document.querySelector(".info-toggle");
-const GAP = 56; // between a shrunk clip and its caption
+// Under a shrunk clip: the scrubber's SCRUB_H area, centered between the clip and the
+// caption's first line. CAPTION_GAP runs from the area to the caption box; the gap above
+// adds the caption's own leading, so the bar sits optically midway.
+const SCRUB_H = 24, CAPTION_GAP = 44;
+const captionLeading = (size) => size * 0.4; // (1.4 line height - 1) / 2 + the ascender's headroom
 // Caption type scales with its clip so the text keeps the same proportion at any window
 // size: a one-line caption spans ~70% of a web clip. ~20px under a full 920px clip.
 const CAPTION_SCALE = 0.0222;
@@ -61,7 +65,10 @@ function layoutDetails() {
         // Wide clips: the caption spans the shrunk clip, less a little padding.
         // Phone clips: up to half the viewport.
         const landscape = ar > 1;
-        slot.style.setProperty("--caption-size", `${Math.max(14, h0 * CAPTION_SCALE).toFixed(2)}px`);
+        const captionSize = Math.max(14, h0 * CAPTION_SCALE);
+        slot.style.setProperty("--caption-size", `${captionSize.toFixed(2)}px`);
+        const scrubGap = CAPTION_GAP + captionLeading(captionSize);
+        const GAP = scrubGap + SCRUB_H + CAPTION_GAP; // a shrunk clip's bottom to its caption
         const fit = (w) => {
             slot.style.setProperty("--caption-w", `${Math.min(w, st.width)}px`);
             return caption.offsetHeight;
@@ -82,6 +89,7 @@ function layoutDetails() {
         set("--s", h1 / h0);
         set("--dy", `${cy1 - cy0}px`);
         set("--caption-top", `${capTop}px`);
+        set("--scrub-top", `${top0 + h1 + scrubGap}px`);
     }
 }
 
@@ -466,6 +474,66 @@ addEventListener("keydown", (e) => {
     if (e.repeat) return; // one page per press; holding a key does nothing more
     if (dir) step(dir);
     else toggleInfo();
+});
+
+// ---------- scrubber ----------
+// Info mode puts a thin scrubber between each shrunk clip and its caption. Clips
+// never pause: pressing the scrubber holds the clip on the frame under the pointer,
+// and letting go plays on from there.
+
+for (const slot of document.querySelectorAll(".detail .slot")) {
+    const video = slot.querySelector("video");
+    if (!video) continue;
+    const scrub = Object.assign(document.createElement("div"), { className: "scrub" });
+    scrub.innerHTML = '<div class="scrub-track"><div class="scrub-fill"></div></div>';
+    slot.querySelector(".clip").after(scrub);
+    const fill = scrub.querySelector(".scrub-fill");
+    // One seek in flight at a time; the latest pointer position waits for it. Queuing a
+    // seek per pointer move backs the decoder up and the frame lags far behind.
+    let wanted = null;
+    const flush = () => {
+        if (wanted === null || video.seeking || !video.duration) return;
+        const t = wanted;
+        wanted = null;
+        if (video.fastSeek && !scrub.classList.contains("is-scrubbing")) video.fastSeek(t * video.duration);
+        else video.currentTime = t * video.duration;
+    };
+    video.addEventListener("seeked", flush);
+    const seek = (e) => {
+        const r = scrub.getBoundingClientRect();
+        const t = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+        fill.style.scale = `${t} 1`;
+        wanted = t;
+        flush();
+    };
+    scrub.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 || !video.src) return;
+        e.preventDefault();
+        scrub.setPointerCapture(e.pointerId);
+        scrub.classList.add("is-scrubbing");
+        video.pause();
+        seek(e);
+    });
+    scrub.addEventListener("pointermove", (e) => scrub.classList.contains("is-scrubbing") && seek(e));
+    const release = () => {
+        if (!scrub.classList.contains("is-scrubbing")) return;
+        scrub.classList.remove("is-scrubbing");
+        video.play().catch(() => {});
+    };
+    scrub.addEventListener("pointerup", release);
+    scrub.addEventListener("pointercancel", release);
+    // Progress follows the clip while it plays.
+    const tick = () => {
+        if (!scrub.classList.contains("is-scrubbing") && video.duration) fill.style.scale = `${video.currentTime / video.duration} 1`;
+        if (!video.paused) requestAnimationFrame(tick);
+    };
+    video.addEventListener("play", () => requestAnimationFrame(tick));
+    video.addEventListener("seeked", tick);
+}
+
+// Clicking a clip opens its detail view (info mode); clicking it again closes it.
+for (const clip of document.querySelectorAll(".detail .clip")) clip.addEventListener("click", () => {
+    if (root.clientWidth >= MOBILE_W) toggleInfo();
 });
 
 // ---------- info and sections ----------
