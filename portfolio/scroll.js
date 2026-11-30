@@ -474,6 +474,7 @@ document.querySelectorAll(".arrow").forEach((b) => b.addEventListener("click", (
 
 // Mobile has no pages: glide the spring to any scroll position.
 function glide(y) {
+    dockGesture = false; // the scroll that follows is ours, not the reader's
     const max = root.scrollHeight - innerHeight;
     spring.target = Math.max(0, Math.min(max, Math.round(y)));
     spring.k = KEY_STIFFNESS;
@@ -503,9 +504,29 @@ function glideToProject(section) {
 const isMobile = () => root.clientWidth < MOBILE_W;
 
 // The dock: one tap glides to a project; the project in view is marked.
+// A tap brings the dock back to full size.
+const dock = document.querySelector(".dock");
 for (const a of dockLinks) a.addEventListener("click", (e) => {
+    dock.classList.remove("dock--compact");
     if (glideToProject(document.querySelector(a.hash))) e.preventDefault();
 });
+// The dock tucks to 85% while the reader scrolls down and returns on the way up.
+// Only a finger or wheel counts: our own glides (dock, cover links, Back to top)
+// and hash anchoring leave it alone, as do small jitters and the top of the page.
+const DOCK_SCROLL_SLOP = 6; // px of travel before a direction counts
+let dockY = scrollY;
+let dockGesture = false;
+for (const type of ["touchstart", "wheel"]) addEventListener(type, () => (dockGesture = true), { passive: true });
+addEventListener("scroll", () => {
+    if (!dock || !isMobile()) return;
+    if (scrollY <= 0) dock.classList.remove("dock--compact");
+    if (spring.frame || !dockGesture) return void (dockY = scrollY);
+    const dy = scrollY - dockY;
+    if (Math.abs(dy) < DOCK_SCROLL_SLOP) return;
+    dock.classList.toggle("dock--compact", dy > 0 && scrollY > 0);
+    dockY = scrollY;
+}, { passive: true });
+
 // The cover's project names land the same way on phones.
 for (const a of document.querySelectorAll(".page--cover:not(.page--end) li a")) a.addEventListener("click", (e) => {
     if (isMobile() && glideToProject(document.querySelector(a.hash))) e.preventDefault();
