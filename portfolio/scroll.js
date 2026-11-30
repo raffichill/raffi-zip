@@ -13,6 +13,10 @@ const GAP = 56; // between a shrunk clip and its caption
 // size: a one-line caption spans ~70% of a web clip. ~20px under a full 920px clip.
 const CAPTION_SCALE = 0.0222;
 const MAX_CLIP_H = 920; // clips (devices and web) never grow past this; build.mjs encodes HD for it at 2x
+const ICON_CAP_SCALE = 0.67; // mobile: icon pages' height caps, scaled down by a third
+const MOBILE_LEAD_ICON_SCALE = 0.8; // mobile: the main app icon, a further 20% smaller
+const MOBILE_W = 768; // matches style.css's mobile breakpoint
+const MOBILE_PHONE_SHARE = 0.64; // mobile: phone clips span at most this share of the stage width
 const WEB_AR = 1930 / 1112; // a framed 3024x1724 browser recording
 const CAPTION_INSET = 24; // caption padding inside a wide clip's width
 
@@ -32,8 +36,13 @@ function layoutDetails() {
     // The web clips' height is the page's unit: display type scales with it (style.css).
     root.style.setProperty("--clip-h", `${Math.min(st.height, MAX_CLIP_H, st.width / WEB_AR)}px`);
     for (const d of details) {
-        const clip = d.querySelector(".clip");
-        const caption = d.querySelector(".caption");
+        if (st.vw < MOBILE_W) {
+            layoutMobile(d.querySelector(".slot"), st);
+            continue;
+        }
+        const slot = d.querySelector(".slot");
+        const clip = slot.querySelector(".clip");
+        const caption = slot.querySelector(".caption");
         const ar = Number(clip.dataset.ar);
         // Landscape clips all share the web clips' height; narrower ones (full-screen
         // macOS recordings) just come out narrower.
@@ -43,9 +52,9 @@ function layoutDetails() {
         // Wide clips: the caption spans the shrunk clip, less a little padding.
         // Phone clips: up to half the viewport.
         const landscape = ar > 1;
-        d.style.setProperty("--caption-size", `${Math.max(14, h0 * CAPTION_SCALE).toFixed(2)}px`);
+        slot.style.setProperty("--caption-size", `${Math.max(14, h0 * CAPTION_SCALE).toFixed(2)}px`);
         const fit = (w) => {
-            d.style.setProperty("--caption-w", `${Math.min(w, st.width)}px`);
+            slot.style.setProperty("--caption-w", `${Math.min(w, st.width)}px`);
             return caption.offsetHeight;
         };
         let th = fit(landscape ? w0 - 2 * CAPTION_INSET : st.vw / 2);
@@ -56,7 +65,7 @@ function layoutDetails() {
         const h1 = Math.max(0, h0 - GAP - th);
         const cy1 = top0 + h1 / 2;
         const capTop = top0 + h1 + GAP;
-        const set = (k, v) => d.style.setProperty(k, v);
+        const set = (k, v) => slot.style.setProperty(k, v);
         set("--w", `${w0}px`);
         set("--h", `${h0}px`);
         set("--x", `${(st.vw - w0) / 2}px`);
@@ -65,6 +74,20 @@ function layoutDetails() {
         set("--dy", `${cy1 - cy0}px`);
         set("--caption-top", `${capTop}px`);
     }
+}
+
+// ---------- mobile ----------
+
+// Mobile is one continuous column (style.css): clips flow at a fixed size with their
+// captions always shown beneath. Only the clip sizes come from here.
+function layoutMobile(slot, st) {
+    const clip = slot.querySelector(".clip");
+    const ar = Number(clip.dataset.ar);
+    // Every landscape clip (web and macOS) fills the stage width, so they all match.
+    const phoneCap = ar < 1 ? (st.width * MOBILE_PHONE_SHARE) / ar : Infinity;
+    const h0 = Math.min(st.height, MAX_CLIP_H, st.width / ar, phoneCap);
+    slot.style.setProperty("--w", `${h0 * ar}px`);
+    slot.style.setProperty("--h", `${h0}px`);
 }
 
 // Icons: one row fills 1/3 of the viewport height; two or more rows may fill 1/2.
@@ -79,7 +102,10 @@ function layoutIcons() {
             const rows = Math.ceil(n / cols);
             const span = (k) => k + gapRatio * (k - 1);
             const byWidth = st.width / span(cols);
-            const byHeight = Math.min(rows === 1 ? innerHeight / 3 : innerHeight / 2, st.height) / span(rows);
+            // One row may fill 1/3 of the viewport height, a grid 1/2; on mobile two thirds of that.
+            const mobileScale = st.vw < MOBILE_W ? ICON_CAP_SCALE * (n === 1 ? MOBILE_LEAD_ICON_SCALE : 1) : 1;
+            const cap = (rows === 1 ? innerHeight / 3 : innerHeight / 2) * mobileScale;
+            const byHeight = Math.min(cap, st.height) / span(rows);
             const size = Math.min(byWidth, byHeight);
             if (size > best.size + 0.5) best = { size, cols };
         }
@@ -90,14 +116,15 @@ function layoutIcons() {
 
 // ---------- scroll state ----------
 
-const snapTops = () => [...document.querySelectorAll(".snap")].map((s) => s.getBoundingClientRect().top + scrollY);
+const liveSnaps = () => [...document.querySelectorAll(".snap")].filter((s) => s.offsetParent);
+const snapTops = () => liveSnaps().map((s) => s.getBoundingClientRect().top + scrollY);
 
 // Each clip has an HD and an SD encode. Pick SD when it already covers the clip's
 // drawn size in device pixels (phones, 1x screens, small windows).
 function useSd(video) {
     const sdH = Number(video.dataset.sdH);
     if (!sdH) return false;
-    const drawn = parseFloat(video.closest(".detail")?.style.getPropertyValue("--h")) || innerHeight;
+    const drawn = parseFloat(video.closest(".slot")?.style.getPropertyValue("--h")) || innerHeight;
     return drawn * devicePixelRatio <= sdH * 1.1;
 }
 
@@ -128,22 +155,33 @@ const PLAY_DELAY = 100;
 let landed = null;
 let playTimer = 0;
 function updatePlayback(vh) {
+    // Mobile scrolls freely: a clip plays while most of it is on screen.
+    if (root.clientWidth < MOBILE_W) {
+        for (const v of document.querySelectorAll(".detail video")) {
+            const r = v.getBoundingClientRect();
+            const shown = Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0)) / (r.height || 1);
+            if (shown > 0.6) v.src && v.paused && v.play().catch(() => {});
+            else if (!v.paused) v.pause();
+            if (shown === 0 && v.currentTime > 0 && v.readyState > 0) v.currentTime = 0;
+        }
+        return;
+    }
     let settled = null;
     for (const d of details) {
         const top = d.getBoundingClientRect().top;
-        const video = d.querySelector("video");
+        const videos = d.querySelectorAll("video");
         if (Math.abs(top) < 1 && spring.target === null) settled = d;
-        else if (!video.paused) video.pause();
+        else videos.forEach((v) => v.paused || v.pause());
         const offscreen = top >= vh || top + d.offsetHeight <= 0;
-        if (offscreen && video.currentTime > 0 && video.readyState > 0) video.currentTime = 0;
+        if (offscreen) videos.forEach((v) => v.currentTime > 0 && v.readyState > 0 && (v.currentTime = 0));
     }
     if (settled === landed) return;
     landed = settled;
     clearTimeout(playTimer);
     if (!settled) return;
     playTimer = setTimeout(() => {
-        const video = settled.querySelector("video");
-        if (landed === settled && video.src) video.play().catch(() => {});
+        if (landed !== settled) return;
+        settled.querySelectorAll("video").forEach((v) => v.src && v.play().catch(() => {}));
     }, PLAY_DELAY);
 }
 
@@ -167,7 +205,7 @@ function update() {
     const tops = snapTops();
     const index = nearest(tops);
     count.textContent = `${index + 1}/${tops.length}`; // position across the whole portfolio
-    const pageId = document.querySelectorAll(".snap")[index]?.closest("section")?.id;
+    const pageId = liveSnaps()[index]?.closest("section")?.id;
     pageLinks.forEach((a) => a.toggleAttribute("aria-current", a.dataset.page === pageId));
     if (project !== current) {
         current = project;
@@ -434,7 +472,7 @@ document.querySelectorAll(".arrow").forEach((b) => b.addEventListener("click", (
 
 // Start and Back to top slide on the key spring instead of jumping.
 for (const link of document.querySelectorAll(".cover .start")) link.addEventListener("click", (e) => {
-    const snaps = [...document.querySelectorAll(".snap")];
+    const snaps = liveSnaps();
     const target = snaps.indexOf(document.querySelector(e.currentTarget.hash)?.querySelector(".snap"));
     if (target < 0) return;
     e.preventDefault();
@@ -530,7 +568,7 @@ async function save() {
         drafts = {};
         store.set("drafts", drafts);
         // The rebuild makes live-server reload; this catches the case where it doesn't.
-        store.set("page", document.querySelectorAll(".snap")[nearest(snapTops())]?.closest("section")?.id);
+        store.set("page", liveSnaps()[nearest(snapTops())]?.closest("section")?.id);
         saveButton.textContent = "Saved";
         setTimeout(() => location.reload(), 4000);
     } catch (error) {
@@ -576,7 +614,7 @@ if (local && captions.length) {
             setEditing(!document.body.classList.contains("editing"));
         }
     });
-    addEventListener("beforeunload", () => store.set("page", document.querySelectorAll(".snap")[nearest(snapTops())]?.closest("section")?.id));
+    addEventListener("beforeunload", () => store.set("page", liveSnaps()[nearest(snapTops())]?.closest("section")?.id));
 }
 
 // ---------- start ----------

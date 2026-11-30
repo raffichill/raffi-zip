@@ -72,4 +72,4 @@ App/Builder leaderboards + profile traversal
 
 ## icon
 
-Designed by the wonderful Andreas Storm
+Andreas Storm

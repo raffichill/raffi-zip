@@ -20,7 +20,7 @@ Badges for achievements and 3 page app navigation
 
 ## icon
 
-Designed by the brilliant Hannah Lee
+Hannah Lee
 
 ## alts
 

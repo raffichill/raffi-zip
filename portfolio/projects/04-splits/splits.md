@@ -22,4 +22,4 @@ Visualize effort across four modalities (muscle, motor, motion, spot) to keep yo
 
 ## icon
 
-Designed by Raffi Chilingaryan
+Raffi Chilingaryan

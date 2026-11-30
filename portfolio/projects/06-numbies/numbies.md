@@ -12,11 +12,11 @@ Single player session start, exercise input, change exercise
 
 ## icon
 
-Designed by Raffi Chilingaryan
+Raffi Chilingaryan
 
 ## alts
 
-Designed by Raffi Chilingaryan
+Alt icons
 
 ## 02-numbies-log-reps
 

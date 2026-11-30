@@ -22,4 +22,4 @@ When two or more users are close together on the track, they get clustered.
 
 ## icon
 
-Designed by the magnificent Nao Enomoto
+Nao Enomoto

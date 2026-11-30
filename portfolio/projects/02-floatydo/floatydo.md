@@ -25,4 +25,8 @@ Starting a timer for a todo from either the iOS or macOS app syncs it to both de
 
 ## icon
 
-Designed by the brilliant Emirhan Ugurlu
+Emirhan Ugurlu
+
+## alts
+
+Alt icons
