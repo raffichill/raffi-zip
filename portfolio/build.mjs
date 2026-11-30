@@ -144,13 +144,17 @@ function parseNotes(src) {
     const iconRows = grid?.[1].trim().split("\n").map((row) => row.trim().split(/[\s,]+/));
     const intro = head.replace(/^#[ \t]+.+$/m, "").replace(/^icon:.*$/im, "").replace(grid?.[0] ?? "\u0000", "").replace(/^alts:.*$/im, "").replace(/^cover:.*$/im, "").trim();
     const views = new Map();
+    const titles = new Map(); // "## 01-sip-home-feed: Home feed" titles a clip; otherwise it's named from the file
     for (const section of sections) {
         const [first, ...rest] = section.split("\n");
-        views.set(first.trim().replace(VIDEO, "").toLowerCase(), rest.join("\n").trim());
+        const [, name, title] = first.trim().match(/^([^:]+?)(?:[ \t]*:[ \t]*(.*))?$/);
+        const key = name.replace(VIDEO, "").toLowerCase();
+        views.set(key, rest.join("\n").trim());
+        if (title?.trim()) titles.set(key, title.trim());
     }
     // "alts: none" keeps the icon page but skips the alternates page.
     const noAlts = /^alts:[ \t]*none[ \t]*$/im.test(head);
-    return { title, cover, icon, iconRows, noAlts, intro, views };
+    return { title, cover, icon, iconRows, noAlts, intro, views, titles };
 }
 
 function scaffoldNotes(title, clips) {
@@ -393,6 +397,7 @@ async function loadProject(dir, warn, keep) {
         lead: leadUrl,
         icons: iconUrls,
         iconCols: setCols,
+        titles: notes.titles,
         views: orderClips(clips, notes.views).map((clip) => ({ clip, body: notes.views.get(clip.key.toLowerCase()) ?? "" })),
     };
 }
@@ -486,6 +491,8 @@ function viewsHtml(projects) {
 
 // A clip's display name: "01-sip-home-feed" -> "Home feed".
 function clipName(project, key) {
+    const titled = project.titles?.get(key.toLowerCase());
+    if (titled) return titled;
     const name = key.replace(/^\d+[-_ ]*/, "").replace(new RegExp(`^${project.slug}[-_]`), "").replace(/[-_]+/g, " ");
     return name[0].toUpperCase() + name.slice(1);
 }
@@ -634,7 +641,7 @@ function writeCaption(dir, key, text) {
         return;
     }
     const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const heading = new RegExp(`^##[ \\t]+${escaped}(\\.\\w+)?[ \\t]*$`, "im").exec(src);
+    const heading = new RegExp(`^##[ \\t]+${escaped}(\\.\\w+)?([ \\t]*:.*)?[ \\t]*$`, "im").exec(src);
     if (!heading) {
         fs.writeFileSync(file, `${src.trimEnd()}\n\n## ${key}\n\n${body}\n`);
         return;
@@ -646,6 +653,17 @@ function writeCaption(dir, key, text) {
     fs.writeFileSync(file, src.slice(0, start) + `\n\n${body}${body ? tail : ""}` + src.slice(end));
 }
 
+// Set (or, when empty, clear) a clip's title on its "## key: Title" heading.
+function writeTitle(dir, key, title) {
+    const root = path.join(projectsDir, dir);
+    const file = path.join(root, fs.readdirSync(root).find((f) => f.endsWith(".md")) ?? `${slugOf(dir)}.md`);
+    const src = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : `# ${titleOf(slugOf(dir))}\n`;
+    const line = `## ${key}${title ? `: ${title}` : ""}`;
+    const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const heading = new RegExp(`^##[ \\t]+${escaped}(\\.\\w+)?([ \\t]*:.*)?[ \\t]*$`, "im");
+    fs.writeFileSync(file, heading.test(src) ? src.replace(heading, () => line) : `${src.trimEnd()}\n\n${line}\n`);
+}
+
 // Reorder a project's clip sections to match keys; other sections (icon, alts) keep their slots.
 function writeOrder(dir, keys) {
     const root = path.join(projectsDir, dir);
@@ -655,7 +673,7 @@ function writeOrder(dir, keys) {
     if (split < 0) return;
     const head = src.slice(0, split);
     const sections = src.slice(split).split(/^(?=##[ \t]+)/m);
-    const keyOf = (sec) => sec.match(/^##[ \t]+(.+)$/m)[1].trim().replace(VIDEO, "").toLowerCase();
+    const keyOf = (sec) => sec.match(/^##[ \t]+([^:\n]+)/m)[1].trim().replace(VIDEO, "").toLowerCase();
     const wanted = keys.map((k) => k.toLowerCase());
     const moving = sections.filter((sec) => wanted.includes(keyOf(sec)));
     moving.sort((a, b) => wanted.indexOf(keyOf(a)) - wanted.indexOf(keyOf(b)));
@@ -698,10 +716,12 @@ function serveEdits() {
                     console.log(`[portfolio] reordered ${edits.length} project${edits.length === 1 ? "" : "s"}`);
                     return res.end("ok");
                 }
-                for (const { notes, key, text } of edits) {
-                    if (!SAFE.test(notes) || !SAFE.test(key) || typeof text !== "string") throw new Error(`refusing ${notes}/${key}`);
+                for (const { notes, key, text, title } of edits) {
+                    const value = title ?? text;
+                    if (!SAFE.test(notes) || !SAFE.test(key) || typeof value !== "string") throw new Error(`refusing ${notes}/${key}`);
                     if (!fs.statSync(path.join(projectsDir, notes)).isDirectory()) throw new Error(`no project ${notes}`);
-                    writeCaption(notes, key, text);
+                    if (title != null) writeTitle(notes, key, title.replace(/[\r\n]+/g, " ").trim());
+                    else writeCaption(notes, key, text);
                 }
                 console.log(`[portfolio] saved ${edits.length} caption${edits.length === 1 ? "" : "s"}`);
                 res.end("ok");

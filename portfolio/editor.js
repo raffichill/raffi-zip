@@ -72,10 +72,12 @@ const css = `
 .editor-handle:active { cursor: grabbing; }
 .editor-num { color: var(--muted); font-size: 13px; line-height: 22px; font-variant-numeric: tabular-nums; }
 .editor-name { color: var(--muted); font-size: 13px; line-height: 22px; }
+.editor-title { min-width: 0; margin: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; line-height: 22px; }
+.editor-title:focus { color: var(--ink); }
 .editor-text { grid-column: 3; width: 100%; margin: 2px 0 0; padding: 0; border: 0; outline: 0; resize: none; overflow: hidden; background: none; color: inherit; font: inherit; field-sizing: content; }
 .editor-row--intro { grid-template-columns: 1fr; padding-left: 12px; }
 .editor-row--intro .editor-text { grid-column: 1; }
-.editor-row.is-draft .editor-name::after { content: " · edited"; }
+.editor-row.is-draft .editor-num::after { content: "•"; margin-left: 3px; }
 .editor-preview { display: grid; place-items: center; align-content: center; gap: 16px; min-width: 0; min-height: 0; padding: 32px; }
 .editor-preview video, .editor-preview img { display: block; max-width: 100%; max-height: calc(100vh - 220px); object-fit: contain; }
 .editor-preview .is-phone { max-height: calc(100vh - 160px); }
@@ -121,8 +123,35 @@ function textArea(id, md) {
         if (value.trim() === md.trim()) delete texts[id];
         else texts[id] = value;
         store.set("texts", texts);
-        t.closest(".editor-row").classList.toggle("is-draft", id in texts);
+        const row = t.closest(".editor-row");
+        row.classList.toggle("is-draft", (row.dataset.id in texts || `${row.dataset.id}#title` in texts));
         refreshSave();
+    });
+    return t;
+}
+
+// A clip's title (the dropdown and preview name). Empty falls back to the file name.
+function titleInput(id, c) {
+    const t = el("input", "editor-title");
+    const draft = `${id}#title`;
+    t.value = texts[draft] ?? c.name;
+    t.spellcheck = true;
+    t.setAttribute("aria-label", `Title for ${c.name}`);
+    t.addEventListener("input", () => {
+        if (t.value.trim() === c.name) delete texts[draft];
+        else texts[draft] = t.value.trim();
+        store.set("texts", texts);
+        const row = t.closest(".editor-row");
+        row.classList.toggle("is-draft", (row.dataset.id in texts || `${row.dataset.id}#title` in texts));
+        const caption = preview.querySelector(".editor-caption");
+        if (state.active === id && caption) caption.textContent = t.value;
+        refreshSave();
+    });
+    t.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+            e.preventDefault();
+            t.closest(".editor-row").querySelector("textarea")?.focus();
+        }
     });
     return t;
 }
@@ -145,8 +174,8 @@ function render() {
                 const handle = el("button", "editor-handle", "⋮⋮");
                 handle.type = "button";
                 handle.setAttribute("aria-label", `Drag to reorder ${c.name}`);
-                row.append(handle, el("span", "editor-num", String(++n).padStart(2, "0")), el("span", "editor-name", c.name), textArea(id, c.md));
-                row.classList.toggle("is-draft", id in texts);
+                row.append(handle, el("span", "editor-num", String(++n).padStart(2, "0")), titleInput(id, c), textArea(id, c.md));
+                row.classList.toggle("is-draft", id in texts || `${id}#title` in texts);
                 row.classList.toggle("is-active", state.active === id);
                 group.append(row);
             }
@@ -197,7 +226,7 @@ function showPreview() {
     const c = p.clips.find((q) => q.key === key);
     if (!c) return;
     const v = Object.assign(el("video", c.wide ? "" : "is-phone"), { src: c.src, poster: c.poster, muted: true, loop: true, playsInline: true, autoplay: true });
-    preview.append(v, el("div", "editor-caption", c.name));
+    preview.append(v, el("div", "editor-caption", texts[`${p.dir}/${c.key}#title`] ?? c.name));
     v.play().catch(() => {});
 }
 
@@ -283,7 +312,7 @@ list.addEventListener("click", (e) => {
     const row = e.target.closest(".editor-row");
     if (!row || e.target.closest(".editor-handle")) return;
     activate(row.dataset.id);
-    if (e.target === row || !e.target.closest("textarea")) row.querySelector("textarea")?.focus();
+    if (!e.target.closest("textarea, input")) row.querySelector("textarea")?.focus();
 });
 list.addEventListener("scroll", () => {
     state.scroll[state.tab] = list.scrollTop;
@@ -304,7 +333,7 @@ root.addEventListener("keydown", (e) => {
         e.preventDefault();
         save();
     } else if (e.key === "Escape") {
-        if (e.target.matches("textarea")) e.target.blur();
+        if (e.target.matches("textarea, input")) e.target.blur();
         else toggle(false);
     }
 });
@@ -325,8 +354,9 @@ function toggle(open = root.hidden) {
 
 async function save() {
     const captionEdits = Object.entries(texts).map(([id, text]) => {
-        const [notes, key] = id.split("/");
-        return { notes, key, text };
+        const [notes, rest] = id.split("/");
+        const [key, field] = rest.split("#");
+        return field === "title" ? { notes, key, title: text } : { notes, key, text };
     });
     const orderEdits = Object.entries(orders).map(([notes, keys]) => ({ notes, keys }));
     if (!captionEdits.length && !orderEdits.length) return;
