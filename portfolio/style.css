@@ -789,9 +789,13 @@ kbd .caret {
         display: none;
     }
 
-    /* The sections list sits 4px lower and 4px further right on phones. */
+    /* The sections list sits 4px lower and 4px further right on phones, and scrolls
+       inside itself past a third of the screen. */
     .sections {
         inset: calc(var(--bar) - 14px) calc(var(--popover-right, calc(var(--page-pad) - 5px)) - 4px) auto auto;
+        max-height: 33.333svh;
+        overflow-y: auto;
+        overscroll-behavior: contain;
     }
 
     .page--title,

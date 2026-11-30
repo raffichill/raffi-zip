@@ -668,6 +668,12 @@ for (const a of popover.querySelectorAll('a[href="#cover"], .subs a:first-child'
     if (section?.classList.contains("page--title") ? glideToProject(section) : (glide(0), true)) e.preventDefault();
 });
 
+// On phones, picking a page closes the list (it covers the page it just went to).
+// Expanding a project keeps it open; desktop keeps it open while you jump around.
+for (const a of popover.querySelectorAll("a")) a.addEventListener("click", () => {
+    if (isMobile()) popover.hidePopover();
+});
+
 // Align the dropdown's right edge with the counter (5px past it, as before).
 // Closing the list folds every group back up.
 popover.addEventListener("toggle", (e) => {
