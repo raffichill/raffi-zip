@@ -581,10 +581,12 @@ const page = (projects) => `<!doctype html>
             <a class="back" href="/">raffi.zip</a>
             <button class="count" type="button" popovertarget="sections" aria-label="Sections"></button>
             <nav id="sections" class="sections" popover>
+                <div class="sections-list">
                 <div class="group group--empty" data-project="cover">
                     <div class="group-row"><a href="#cover" data-project="cover">Cover</a></div>
                 </div>
 ${projects.map((p, i, all) => sectionGroup({ ...p, firstClip: all.slice(0, i).reduce((n, q) => n + 1 + q.views.length, 0) })).join("\n")}
+                </div>
             </nav>
         </header>
         <main>

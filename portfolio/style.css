@@ -311,12 +311,12 @@ kbd .caret {
 }
 
 /* The list's first and last rows get 4px more room inside them, against the edges. */
-.sections > .group:first-child .group-row > :is(a, .name) {
+.sections-list > .group:first-child .group-row > :is(a, .name) {
     padding-top: 10px;
 }
 
-.sections > .group:last-child:not(.is-open) .group-row > :is(a, .name),
-.sections > .group:last-child .subs a:last-child {
+.sections-list > .group:last-child:not(.is-open) .group-row > :is(a, .name),
+.sections-list > .group:last-child .subs a:last-child {
     padding-bottom: 10px;
 }
 
@@ -790,10 +790,15 @@ kbd .caret {
         display: none;
     }
 
-    /* The sections list sits 4px lower and 4px further right on phones, and scrolls
-       inside itself past half the screen. */
+    /* The sections list sits 4px lower and 4px further right on phones, and its list scrolls
+       past half the screen. */
     .sections {
         inset: calc(var(--bar) - 14px) calc(var(--popover-right, calc(var(--page-pad) - 5px)) - 4px) auto auto;
+    }
+
+    /* The list scrolls inside the panel: iOS drops a scroll container's own box-shadow,
+       so the panel keeps the border and shadow and only its inner list scrolls. */
+    .sections-list {
         max-height: 50svh;
         overflow-y: auto;
         overscroll-behavior: contain;
