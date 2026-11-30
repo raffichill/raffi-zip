@@ -6,6 +6,7 @@ const details = [...document.querySelectorAll(".detail")];
 const popover = document.getElementById("sections");
 const links = [...popover.querySelectorAll(".group-row [data-project]")];
 const pageLinks = [...popover.querySelectorAll(".subs a")];
+const dockLinks = [...document.querySelectorAll(".dock a")];
 const count = document.querySelector(".count");
 const infoToggle = document.querySelector(".info-toggle");
 const GAP = 56; // between a shrunk clip and its caption
@@ -210,6 +211,7 @@ function update() {
     if (project !== current) {
         current = project;
         links.forEach((a) => a.toggleAttribute("aria-current", a.dataset.project === project));
+        dockLinks.forEach((a) => a.toggleAttribute("aria-current", a.dataset.project === project));
     }
 }
 
@@ -470,8 +472,52 @@ infoToggle.addEventListener("click", toggleInfo);
 
 document.querySelectorAll(".arrow").forEach((b) => b.addEventListener("click", () => step(Number(b.dataset.step))));
 
+// Mobile has no pages: glide the spring to any scroll position.
+function glide(y) {
+    const max = root.scrollHeight - innerHeight;
+    spring.target = Math.max(0, Math.min(max, Math.round(y)));
+    spring.k = KEY_STIFFNESS;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        scrollTo(0, spring.target);
+        spring.target = null;
+        return;
+    }
+    if (!spring.frame) {
+        spring.pos = scrollY;
+        spring.velocity = 0;
+        spring.last = performance.now();
+        spring.frame = requestAnimationFrame(animate);
+    }
+}
+
+// On phones a project's title lands a little above a quarter of the way down the screen.
+const MOBILE_TITLE_AT = 0.25;
+const MOBILE_TITLE_NUDGE = 92; // px back up from that quarter mark
+const mobileTitleTop = () => innerHeight * MOBILE_TITLE_AT - MOBILE_TITLE_NUDGE;
+function glideToProject(section) {
+    const title = section?.querySelector("h2");
+    if (!title) return false;
+    glide(scrollY + title.getBoundingClientRect().top - mobileTitleTop());
+    return true;
+}
+const isMobile = () => root.clientWidth < MOBILE_W;
+
+// The dock: one tap glides to a project; the project in view is marked.
+for (const a of dockLinks) a.addEventListener("click", (e) => {
+    if (glideToProject(document.querySelector(a.hash))) e.preventDefault();
+});
+// The cover's project names land the same way on phones.
+for (const a of document.querySelectorAll(".page--cover:not(.page--end) li a")) a.addEventListener("click", (e) => {
+    if (isMobile() && glideToProject(document.querySelector(a.hash))) e.preventDefault();
+});
+
 // Start and Back to top slide on the key spring instead of jumping.
 for (const link of document.querySelectorAll(".cover .start")) link.addEventListener("click", (e) => {
+    if (isMobile()) {
+        const section = document.querySelector(e.currentTarget.hash);
+        if (section?.classList.contains("page--title") ? glideToProject(section) : (glide(0), true)) e.preventDefault();
+        return;
+    }
     const snaps = liveSnaps();
     const target = snaps.indexOf(document.querySelector(e.currentTarget.hash)?.querySelector(".snap"));
     if (target < 0) return;
@@ -631,4 +677,19 @@ if (local && store.get("editing", false) && editToggle) {
     setEditing(true);
     const page = document.getElementById(store.get("page", ""));
     if (page) scrollTo(0, page.offsetTop);
-} else if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+} else if (location.hash) {
+    // Re-anchor as fonts and media settle the layout above, until the reader takes over.
+    const target = document.getElementById(location.hash.slice(1));
+    let pinned = true;
+    const anchor = () => {
+        if (!pinned || !target) return;
+        const title = isMobile() && target.querySelector("h2");
+        if (title) scrollTo(0, scrollY + title.getBoundingClientRect().top - mobileTitleTop());
+        else target.scrollIntoView();
+    };
+    for (const type of ["touchstart", "wheel", "keydown", "pointerdown"]) addEventListener(type, () => (pinned = false), { once: true, passive: true });
+    anchor();
+    document.fonts.ready.then(() => requestAnimationFrame(anchor));
+    addEventListener("load", () => requestAnimationFrame(anchor));
+    setTimeout(() => (pinned = false), 4000);
+}

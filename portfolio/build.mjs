@@ -529,6 +529,9 @@ ${projects.map((p, i, all) => sectionGroup({ ...p, firstClip: all.slice(0, i).re
         <main>
 ${viewsHtml(projects)}
         </main>
+        <nav class="dock" aria-label="Projects">
+            ${projects.filter((p) => p.lead).map((p) => `<a href="#${p.slug}" data-project="${p.slug}" aria-label="${esc(p.cover || p.title)}"><img src="${p.lead}" alt="" width="1" height="1" loading="lazy" decoding="async" /></a>`).join("\n            ")}
+        </nav>
         <footer>
             <button class="info-toggle" type="button" aria-pressed="false" aria-keyshortcuts="i" aria-label="Show info"><kbd>i</kbd></button>
             <div class="arrows">

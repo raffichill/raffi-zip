@@ -12,7 +12,7 @@ Single player session start, exercise input, change exercise
 
 ## icon
 
-Raffi Chilingaryan
+by Raffi Chilingaryan
 
 ## alts
 
