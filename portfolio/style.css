@@ -687,6 +687,7 @@ kbd .caret {
         --gap-title: 96px;
         --text-inset: calc(var(--side) + 6px);
         --text-size: 16px; /* every paragraph and subtitle on phones */
+        --header-drop: 8px; /* keeps the header off Safari's status bar sampling */
     }
 
     .intro {
@@ -702,13 +703,21 @@ kbd .caret {
         display: none;
     }
 
-    /* Content scrolls under the header; fade it out beneath the corners. */
+    /* Content scrolls under the header; fade it out beneath the corners. Safari 26
+       paints the status bar solid when any fixed layer with paint touches the top
+       edge, so the header sits a few px down (text stays put) and its fade starts
+       clear, leaving the status bar to Safari's own blur over the page. */
+    header {
+        top: var(--header-drop);
+        height: calc(var(--bar) - 2 * var(--header-drop));
+    }
+
     header::before {
         content: "";
-        position: fixed;
-        inset: 0 0 auto;
+        position: absolute;
+        inset: 0 calc(-1 * var(--page-pad)) auto;
         height: var(--bar);
-        background: linear-gradient(#fff 55%, rgb(255 255 255 / 0));
+        background: linear-gradient(rgb(255 255 255 / 0), #fff 14px, #fff 50%, rgb(255 255 255 / 0));
         z-index: -1;
     }
 
@@ -799,12 +808,24 @@ kbd .caret {
         display: flex;
         gap: var(--dock-gap);
         padding: var(--dock-pad);
+    }
+
+    /* The glass lives on a layer inside the dock so the fixed element stays bare;
+       Safari 26 tints its toolbar from fixed elements near the bottom edge that
+       carry their own background or backdrop-filter. */
+    .dock::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
         border-radius: calc(var(--dock-icon) * 0.3 + var(--dock-pad));
         corner-shape: superellipse(1.25);
         background: rgb(255 255 255 / 0.62);
         -webkit-backdrop-filter: blur(20px) saturate(180%);
         backdrop-filter: blur(20px) saturate(180%);
-        box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.08), 0 10px 30px rgb(0 0 0 / 0.12);
+        /* A short shadow: a longer one reaches Safari's toolbar zone and gets cut
+           off there as a hard line across the screen. */
+        box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.08), 0 4px 16px rgb(0 0 0 / 0.1);
     }
 
     .dock a {
