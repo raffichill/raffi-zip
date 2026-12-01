@@ -4,7 +4,7 @@ icons:
 black fashion lucky
 metallic og sticker
 
-Numbies was a (failed, silly, perhaps even wasteful, but nevertheless fun) experiment in extending a simple bodyweight exercise logger into a realtime group workout session. Designed and developed with Anthony Tucker and Caleb Boatcallie.
+Numbies was a (failed, silly, but nevertheless fun) experiment in extending a simple bodyweight exercise logger into a realtime group workout session. Designed and developed with Anthony Tucker and Caleb Boatcallie.
 
 ## 01-numbies-home-screen: Single player session
 
