@@ -168,7 +168,7 @@ kbd {
     margin: 0;
     padding: 0;
     overflow: visible; /* popovers default to overflow: auto, and iOS drops a scroller's shadow */
-    width: 220px;
+    width: 280px;
     font-size: 15px; /* 1px under the page text */
     -webkit-user-select: none; /* a control, not text: no selection on click or double-click */
     user-select: none;
@@ -305,6 +305,12 @@ kbd .caret {
 .sections .subs a {
     display: flex;
     gap: 8px;
+}
+
+/* Every row stays on one line. */
+.sections a,
+.sections .name {
+    white-space: nowrap;
 }
 
 .subs .num {

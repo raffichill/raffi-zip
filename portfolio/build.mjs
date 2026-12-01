@@ -534,7 +534,7 @@ function clipName(project, key) {
 }
 
 // One popover group: the project row unfolds an Index link plus links to its pages.
-// Clips are numbered 01-NN within their project; the counter is the page number.
+// Index is 00 and clips 01-NN within their project; the counter is the page number.
 function sectionGroup(p) {
     const pages = p.views.map((v, i) => [`${p.slug}-${v.clip.key}`, clipName(p, v.clip.key), i + 1]);
     const short = esc(p.title.replace(/\s*\(.*\)\s*$/, ""));
@@ -544,7 +544,7 @@ function sectionGroup(p) {
                         <button class="chevron" type="button" aria-expanded="false" aria-label="Show ${short} pages"><span class="caret" aria-hidden="true"></span></button>
                     </div>
                     <div class="subs"><div>
-                        <a href="#${p.slug}" data-page="${p.slug}" tabindex="-1">Index</a>
+                        <a href="#${p.slug}" data-page="${p.slug}" tabindex="-1"><span class="num">00</span>Index</a>
                         ${pages.map(([id, name, num]) => `<a href="#${id}" data-page="${id}" tabindex="-1"><span class="num">${String(num).padStart(2, "0")}</span>${esc(name)}</a>`).join("\n                        ")}
                     </div></div>
                 </div>`;
