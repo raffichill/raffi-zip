@@ -18,7 +18,7 @@ const captionLeading = (size) => size * 0.4; // (1.4 line height - 1) / 2 + the 
 // Caption type scales with its clip so the text keeps the same proportion at any window
 // size: a one-line caption spans ~70% of a web clip. ~20px under a full 920px clip.
 const CAPTION_SCALE = 0.0222;
-const MAX_CLIP_H = 920; // clips (devices and web) never grow past this; build.mjs encodes HD for it at 2x
+const MAX_CLIP_H = 960; // clips (devices and web) never grow past this; build.mjs encodes HD for ~920 at 2x
 const ICON_CAP_SCALE = 0.67; // mobile: icon pages' height caps, scaled down by a third
 const MOBILE_LEAD_ICON_SCALE = 0.8; // mobile: the main app icon, a further 20% smaller
 const MOBILE_W = 768; // matches style.css's mobile breakpoint

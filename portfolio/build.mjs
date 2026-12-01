@@ -36,7 +36,7 @@ const VIDEO = /\.(mp4|mov|m4v)$/i;
 const ENCODE_VERSION = 6; // bump to re-encode everything after changing settings
 const ICON_VERSION = 2; // bump to redo icons only
 const SIP_FRAME = path.join(process.env.HOME, "Developer/spottedinprod/sip-frame");
-// Clips show at most 920pt tall (scroll.js MAX_CLIP_H). The HD encode covers that on a
+// Clips show at most 960pt tall (scroll.js MAX_CLIP_H). The HD encode covers ~920pt on a
 // 2x screen: phones ~1840px tall; web clips at their full ~3020px recording width
 // (920pt tall would want ~3190px, more than the recordings have).
 const FRAME_SIZE = 1880; // frame canvas for phone clips
