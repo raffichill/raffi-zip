@@ -483,8 +483,9 @@ addEventListener("touchstart", () => (stepper.clear(), cancelSpring(), restoreMa
 addEventListener("keydown", (e) => {
     if (e.target.isContentEditable) return; // typing in a caption
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    const dir = { ArrowDown: 1, ArrowRight: 1, PageDown: 1, " ": e.shiftKey ? -1 : 1, ArrowUp: -1, ArrowLeft: -1, PageUp: -1 }[e.key];
-    if (!dir && e.key !== "i" && e.key !== "I") return;
+    const dir = { ArrowDown: 1, ArrowRight: 1, PageDown: 1, ArrowUp: -1, ArrowLeft: -1, PageUp: -1 }[e.key];
+    // Space, like i (and clicking a clip), shows and hides the details.
+    if (!dir && e.key !== "i" && e.key !== "I" && e.key !== " ") return;
     e.preventDefault();
     if (e.repeat) return; // one page per press; holding a key does nothing more
     if (dir) step(dir);
@@ -629,6 +630,13 @@ function glideToProject(section) {
     glide(scrollY + title.getBoundingClientRect().top - mobileTitleTop());
     return true;
 }
+// Any section lands its first content (a title, else its clip) at the same spot.
+function glideToSection(section) {
+    const lead = section?.querySelector("h2, .clip, .icons, .words");
+    if (!lead) return false;
+    glide(scrollY + lead.getBoundingClientRect().top - mobileTitleTop());
+    return true;
+}
 const isMobile = () => root.clientWidth < MOBILE_W;
 
 // The dock: one tap glides to a project; the project in view is marked.
@@ -675,12 +683,12 @@ for (const link of document.querySelectorAll(".cover .start")) link.addEventList
     step(target - (spring.target === null ? nearest(tops) : spring.index));
 });
 
-// On phones the dropdown's Cover and Index links glide like the dock: Index lands
-// the title at the shared section start, Cover returns to the top.
-for (const a of popover.querySelectorAll('a[href="#cover"], .subs a:first-child')) a.addEventListener("click", (e) => {
+// On phones every dropdown link glides: pages land their title or clip at the shared
+// section start, Cover returns to the top.
+for (const a of popover.querySelectorAll('a[href="#cover"], .subs a')) a.addEventListener("click", (e) => {
     if (!isMobile()) return;
     const section = document.querySelector(a.hash);
-    if (section?.classList.contains("page--title") ? glideToProject(section) : (glide(0), true)) e.preventDefault();
+    if (section?.id === "cover" ? (glide(0), true) : glideToSection(section)) e.preventDefault();
 });
 
 // On phones, picking a page closes the list (it covers the page it just went to).

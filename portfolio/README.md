@@ -1,6 +1,6 @@
 # /portfolio
 
-raffi.zip/portfolio scrolls vertically and snaps one page at a time: each project has a title page, an icon page, then one page per clip. ↓ → Space step forward and ↑ ← step back. **Info** in the bottom left (or the I key) shrinks every clip up to show its description below. The counter in the bottom right (`3/7`) opens a list of projects.
+raffi.zip/portfolio scrolls vertically and snaps one page at a time: each project has a title page, an icon page, then one page per clip. ↓ → step forward and ↑ ← step back. **Info** in the bottom left (or the I key, Space, or clicking a clip) shrinks every clip up to show its description below. The counter in the bottom right (`3/7`) opens a list of projects.
 
 ## Editing
 

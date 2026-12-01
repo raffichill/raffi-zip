@@ -598,7 +598,7 @@ ${viewsHtml(projects)}
         </nav>
         -->
         <footer>
-            <button class="info-toggle" type="button" aria-pressed="false" aria-keyshortcuts="i" aria-label="Show info"><kbd>i</kbd></button>
+            <button class="info-toggle" type="button" aria-pressed="false" aria-keyshortcuts="i Space" aria-label="Show info"><kbd>i</kbd></button>
             <div class="arrows">
                 <button class="arrow" type="button" data-step="-1" aria-label="Previous page" aria-keyshortcuts="ArrowUp"><kbd><span class="caret caret--up"></span></kbd></button>
                 <button class="arrow" type="button" data-step="1" aria-label="Next page" aria-keyshortcuts="ArrowDown"><kbd><span class="caret"></span></kbd></button>

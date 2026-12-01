@@ -167,7 +167,7 @@ kbd {
     inset: calc(var(--bar) - 18px) var(--popover-right, calc(var(--page-pad) - 5px)) auto auto;
     margin: 0;
     padding: 0;
-    overflow: clip; /* row fills meet the rounded corners */
+    overflow: visible; /* popovers default to overflow: auto, and iOS drops a scroller's shadow */
     width: 220px;
     font-size: 15px; /* 1px under the page text */
     -webkit-user-select: none; /* a control, not text: no selection on click or double-click */
@@ -180,6 +180,15 @@ kbd {
     opacity: 0;
     transform: translateY(-4px);
     transition: opacity 160ms, transform 160ms, overlay 160ms allow-discrete, display 160ms allow-discrete;
+}
+
+/* The panel draws the border and shadow and clips nothing; the list inside rounds its
+   own corners so row fills meet them. (iOS drops the shadow of a panel that clips or
+   scrolls its content.) */
+.sections-list {
+    overflow: clip;
+    border-radius: inherit;
+    corner-shape: superellipse(1.25);
 }
 
 .sections:popover-open {
