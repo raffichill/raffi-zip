@@ -355,6 +355,102 @@ kbd .caret {
     -webkit-tap-highlight-color: transparent;
 }
 
+/* ---------- Page rail ---------- */
+
+/* A tick per page down the left edge (scroll.js), after SIP's home screen history
+   scrubber: 10.8px apart, shrinking to fit short windows. It shows while the pointer is
+   in the left fifth of the window, and its hit area runs from the window's edge to
+   20px past the longest label. */
+.rail {
+    position: fixed;
+    z-index: 2;
+    left: 0;
+    top: 50%;
+    translate: 0 -50%;
+    display: grid;
+    grid-template-rows: repeat(var(--rail-count), minmax(0, 1fr));
+    width: var(--rail-w, calc(var(--page-pad) + 44px));
+    height: min(calc(var(--rail-count) * 10.8px), calc(100% - 2 * var(--bar) - 48px));
+    pointer-events: none;
+}
+
+.rail--shown {
+    pointer-events: auto;
+}
+
+.rail-item {
+    position: relative;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+}
+
+/* Hidden, ticks shrink into the left keyline and fade; shown, they grow back out. */
+.rail-tick {
+    position: absolute;
+    top: 50%;
+    left: var(--page-pad);
+    width: var(--tick-w, 8px);
+    height: 1px;
+    background: rgb(0 0 0 / 18%);
+    translate: 0 -50%;
+    transform-origin: 0 50%;
+    scale: 0 1;
+    opacity: 0;
+    transition: width 120ms ease, background-color 120ms ease, scale 240ms cubic-bezier(0.32, 0.72, 0, 1), opacity 240ms ease;
+}
+
+.rail--shown .rail-tick {
+    scale: 1 1;
+    opacity: 1;
+}
+
+.rail-item[aria-pressed="true"] .rail-tick {
+    background: var(--ink);
+}
+
+.rail-label {
+    position: absolute;
+    top: 50%;
+    left: calc(var(--page-pad) + 40px);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--muted);
+    font-size: 17px;
+    line-height: 1;
+    white-space: nowrap;
+    pointer-events: none;
+    translate: 0 -50%;
+    opacity: 0;
+}
+
+.rail-label img {
+    width: 24px;
+    height: 24px;
+    border-radius: 30%;
+    corner-shape: superellipse(1.25);
+    box-shadow: 0 0 0 0.5px rgb(0 0 0 / 8%);
+}
+
+.rail--shown .rail-item.is-hovered .rail-label {
+    opacity: 1;
+}
+
+.rail-item:focus-visible {
+    outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rail-tick {
+        transition: none;
+    }
+}
+
 /* ---------- Edit mode (localhost only) ---------- */
 
 .footer-left {
@@ -798,6 +894,10 @@ kbd .caret {
     }
 
     footer {
+        display: none;
+    }
+
+    .rail {
         display: none;
     }
 

@@ -256,6 +256,7 @@ function update() {
     count.textContent = `${index + 1}/${tops.length}`; // position across the whole portfolio
     const pageId = liveSnaps()[index]?.closest("section")?.id;
     pageLinks.forEach((a) => a.toggleAttribute("aria-current", a.dataset.page === pageId));
+    railItems.forEach((b, i) => b.setAttribute("aria-pressed", String(i === index)));
     if (project !== current) {
         current = project;
         links.forEach((a) => a.toggleAttribute("aria-current", a.dataset.project === project));
@@ -509,6 +510,79 @@ addEventListener("keydown", (e) => {
     else toggleInfo();
 });
 
+// ---------- page rail ----------
+// Desktop: a tick per page down the left edge, after SIP's home screen history
+// scrubber, shown while the pointer is in the left fifth of the window. Ticks near the
+// pointer grow (30, 19, 12, then 8px) and the hovered one names its page with its
+// project's icon; the current page's tick is in ink. Clicking glides there.
+
+const RAIL_WIDTHS = [30, 19, 12];
+const pageName = (section) => {
+    if (section.id === "cover") return "Cover";
+    if (section.id === "end") return "End";
+    if (section.classList.contains("page--title")) return section.querySelector("h2")?.textContent.trim() ?? "";
+    const label = document.querySelector(`#sections .subs a[data-page="${section.id}"]`);
+    if (label) return [...label.childNodes].filter((n) => !n.classList?.contains("num")).map((n) => n.textContent).join("").trim();
+    return section.getAttribute("aria-label") ?? "";
+};
+const rail = Object.assign(document.createElement("nav"), { className: "rail" });
+rail.setAttribute("aria-label", "Pages");
+document.body.append(rail);
+let railItems = [];
+function buildRail() {
+    const snaps = root.clientWidth < MOBILE_W ? [] : liveSnaps();
+    if (railItems.length === snaps.length) return;
+    rail.replaceChildren();
+    railItems = snaps.map((snap, i) => {
+        const b = Object.assign(document.createElement("button"), { type: "button", className: "rail-item" });
+        const name = pageName(snap.closest("section"));
+        b.setAttribute("aria-label", name);
+        b.innerHTML = '<span class="rail-tick" aria-hidden="true"></span><span class="rail-label" aria-hidden="true"></span>';
+        // Each name leads with its project's icon.
+        const icon = document.querySelector(`#${snap.closest("section").dataset.project}-icon img`);
+        const src = icon?.dataset.src ?? icon?.getAttribute("src");
+        if (src) b.lastChild.append(Object.assign(document.createElement("img"), { src, alt: "", loading: "lazy", decoding: "async" }));
+        b.lastChild.append(name);
+        b.addEventListener("click", () => {
+            const tops = snapTops();
+            step(i - (spring.target === null ? nearest(tops) : spring.index));
+        });
+        b.addEventListener("pointermove", (e) => e.pointerType === "mouse" && hoverRail(i));
+        b.addEventListener("focus", () => hoverRail(i));
+        return b;
+    });
+    rail.append(...railItems);
+    rail.style.setProperty("--rail-count", railItems.length);
+    sizeRail();
+}
+// The hit area reaches 20px past the longest label, remeasured once the fonts load.
+function sizeRail() {
+    const right = Math.max(0, ...railItems.map(({ lastChild: l }) => l.offsetLeft + l.offsetWidth));
+    if (right) rail.style.setProperty("--rail-w", `${Math.ceil(right + 20)}px`);
+}
+document.fonts.ready.then(sizeRail);
+function hoverRail(at) {
+    railItems.forEach((b, i) => {
+        const d = at === null ? Infinity : Math.abs(i - at);
+        b.style.setProperty("--tick-w", `${RAIL_WIDTHS[d] ?? 8}px`);
+        b.classList.toggle("is-hovered", d === 0);
+    });
+}
+rail.addEventListener("pointerleave", () => hoverRail(null));
+// The rail shows while the pointer is in the left fifth of the window or within its
+// hit area, whichever reaches further right.
+const showRail = (on) => {
+    rail.classList.toggle("rail--shown", on);
+    if (!on) hoverRail(null);
+};
+addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    showRail(e.clientX < Math.max(innerWidth / 5, rail.offsetWidth));
+});
+document.documentElement.addEventListener("pointerleave", () => showRail(false));
+rail.addEventListener("focusout", (e) => rail.contains(e.relatedTarget) || hoverRail(null));
+addEventListener("blur", () => showRail(false));
+
 // ---------- scrubber ----------
 // Info mode puts a thin scrubber between each shrunk clip and its caption. Clips
 // never pause: pressing the scrubber holds the clip on the frame under the pointer,
@@ -568,7 +642,7 @@ for (const slot of document.querySelectorAll(".detail .slot")) {
 // closes the detail view, back to the full clips.
 addEventListener("click", (e) => {
     if (root.clientWidth < MOBILE_W || !document.body.classList.contains("info") || document.body.classList.contains("editing")) return;
-    if (e.target.closest(".clip, .scrub, .caption, .words, a, button, header, footer, .sections, .editor")) return;
+    if (e.target.closest(".clip, .scrub, .caption, .words, a, button, header, footer, .sections, .editor, .rail")) return;
     toggleInfo();
 });
 
@@ -868,6 +942,7 @@ if (local && captions.length) {
 // ---------- start ----------
 
 function layout() {
+    buildRail();
     layoutIcons();
     layoutDetails();
     update();
