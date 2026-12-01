@@ -184,9 +184,11 @@ kbd {
 
 /* The panel draws the border and shadow and clips nothing; the list inside rounds its
    own corners so row fills meet them. (iOS drops the shadow of a panel that clips or
-   scrolls its content.) */
+   scrolls its content.) The list scrolls past four fifths of the viewport. */
 .sections-list {
-    overflow: clip;
+    max-height: 80svh;
+    overflow: clip auto;
+    overscroll-behavior: contain;
     border-radius: inherit;
     corner-shape: superellipse(1.25);
 }
