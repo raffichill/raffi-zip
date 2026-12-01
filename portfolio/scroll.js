@@ -670,12 +670,13 @@ for (const slot of document.querySelectorAll(".detail .slot")) {
 // closes the detail view, back to the full clips.
 addEventListener("click", (e) => {
     if (root.clientWidth < MOBILE_W || !document.body.classList.contains("info") || document.body.classList.contains("editing")) return;
-    if (e.target.closest(".clip, .scrub, .caption, .words, a, button, header, footer, .arrows, .sections, .editor, .rail")) return;
+    if (e.target.closest(".clip, .icon, .scrub, .caption, .words, a, button, header, footer, .arrows, .sections, .editor, .rail")) return;
     toggleInfo();
 });
 
-// Clicking a clip opens its detail view (info mode); clicking it again closes it.
-for (const clip of document.querySelectorAll(".detail .clip")) clip.addEventListener("click", () => {
+// Clicking a clip or an app icon opens the detail view (info mode), which names it;
+// clicking again closes it.
+for (const clip of document.querySelectorAll(".detail .clip, .page--icons .icon")) clip.addEventListener("click", () => {
     if (root.clientWidth >= MOBILE_W) toggleInfo();
 });
 

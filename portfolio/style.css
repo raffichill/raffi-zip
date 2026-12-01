@@ -266,9 +266,14 @@ kbd {
     transform: none;
 }
 
-/* The first project row gets 2px more room under the divider, for balance. */
+/* The first project row gets 5px more room under the divider, for balance. */
 .sections-list > .group--empty + .group .group-row > .name {
-    padding-top: 8px;
+    padding-top: 11px;
+}
+
+/* Its chevron drops with the name. */
+.sections-list > .group--empty + .group .chevron {
+    padding-top: 5px;
 }
 
 /* Cover's pinned row gets 2px more room above and 4px more below, over the divider. */
@@ -737,6 +742,13 @@ kbd .caret {
     corner-shape: superellipse(1.25);
     /* sip-web's rim for icons on flat white surfaces, so white icons keep an edge */
     border: 1px solid rgb(0 0 0 / 8%);
+}
+
+/* Like a clip, an icon toggles its name on desktop. */
+@media (min-width: 768px) {
+    .page--icons .icon {
+        cursor: pointer;
+    }
 }
 
 /* ---------- Clip sections ---------- */
