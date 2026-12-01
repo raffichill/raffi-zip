@@ -1089,12 +1089,13 @@ kbd .caret {
         order: 1;
     }
 
+    /* Captions run 6px wider than the paragraphs on each side. */
     .detail .caption,
     .icon-stack .icon-caption {
         position: static;
         width: auto;
         margin: var(--gap-item) 0 0;
-        padding: 0 var(--text-inset);
+        padding: 0 calc(var(--text-inset) - 6px);
         opacity: 1;
         transform: none;
         filter: none;
