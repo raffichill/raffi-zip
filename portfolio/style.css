@@ -221,6 +221,38 @@ kbd {
     flex: 1 1 auto;
 }
 
+/* Cover stays pinned above the scrolling groups, with Expand all / Collapse all on
+   its right. */
+.group--empty {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: #fff;
+    box-shadow: 0 1px 0 rgb(0 0 0 / 6%);
+}
+
+/* Its pair of carets, the same as a group's, sit 4px apart: apart to expand,
+   together to collapse. */
+.toggle-all {
+    place-content: center;
+    gap: 0;
+}
+
+.chevron.toggle-all .caret:first-child,
+.chevron.toggle-all.is-all-open .caret:last-child {
+    transform: rotate(180deg);
+}
+
+.chevron.toggle-all.is-all-open .caret:first-child {
+    transform: none;
+}
+
+/* Cover's pinned row gets 2px more room above and 4px more below, over the divider. */
+.sections-list > .group--empty .group-row > a {
+    padding-top: 12px;
+    padding-bottom: 10px;
+}
+
 .group-row a,
 .group-row .name {
     flex: 0 1 auto;
@@ -349,6 +381,19 @@ kbd .caret {
     .group-row:hover .name,
     .subs a:hover {
         color: var(--ink);
+    }
+
+    /* The toggle's hover is its underline; the Cover row stays as it is. */
+    .group-row:has(.toggle-all:hover) {
+        background: none;
+    }
+
+    .group-row:has(.toggle-all:hover) a {
+        color: var(--muted);
+    }
+
+    .group--empty .group-row:not(:has(.toggle-all:hover)) .toggle-all {
+        color: var(--muted);
     }
 }
 

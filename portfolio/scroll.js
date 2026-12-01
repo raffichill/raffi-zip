@@ -800,11 +800,7 @@ for (const a of popover.querySelectorAll("a")) a.addEventListener("click", () =>
 // Closing the list folds every group back up.
 popover.addEventListener("toggle", (e) => {
     if (e.newState !== "closed") return;
-    for (const group of popover.querySelectorAll(".group.is-open")) {
-        group.classList.remove("is-open");
-        group.querySelector(".chevron").setAttribute("aria-expanded", "false");
-        group.querySelectorAll(".subs a").forEach((a) => (a.tabIndex = -1));
-    }
+    for (const group of popover.querySelectorAll(".group.is-open")) setGroup(group, false);
 });
 
 popover.addEventListener("beforetoggle", (e) => {
@@ -814,15 +810,25 @@ popover.addEventListener("beforetoggle", (e) => {
 });
 
 // The list stays open while you jump around; click outside or press Esc to close it.
-for (const button of popover.querySelectorAll(".chevron")) {
-    // The whole row toggles; each group's Index link goes to the project's title page.
-    button.closest(".group-row").addEventListener("click", () => {
-        const open = button.getAttribute("aria-expanded") !== "true";
-        button.setAttribute("aria-expanded", String(open));
-        button.closest(".group").classList.toggle("is-open", open);
-        button.closest(".group").querySelectorAll(".subs a").forEach((a) => (a.tabIndex = open ? 0 : -1));
-    });
+const projectGroups = [...popover.querySelectorAll(".group:not(.group--empty)")];
+const toggleAll = popover.querySelector(".toggle-all");
+function setGroup(group, open) {
+    group.classList.toggle("is-open", open);
+    group.querySelector(".chevron").setAttribute("aria-expanded", String(open));
+    group.querySelectorAll(".subs a").forEach((a) => (a.tabIndex = open ? 0 : -1));
+    // Collapse all once any group is open; Expand all only when every group is shut.
+    const all = projectGroups.some((g) => g.classList.contains("is-open"));
+    toggleAll.classList.toggle("is-all-open", all);
+    toggleAll.setAttribute("aria-label", all ? "Collapse all" : "Expand all");
 }
+for (const group of projectGroups) {
+    // The whole row toggles; each group's Index link goes to the project's title page.
+    group.querySelector(".group-row").addEventListener("click", () => setGroup(group, !group.classList.contains("is-open")));
+}
+toggleAll.addEventListener("click", () => {
+    const open = !toggleAll.classList.contains("is-all-open");
+    for (const group of projectGroups) setGroup(group, open);
+});
 
 // ---------- edit mode (localhost only) ----------
 // E (or the pencil key) keeps the captions up and makes them editable as the notes'

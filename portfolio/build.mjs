@@ -581,7 +581,7 @@ const page = (projects) => `<!doctype html>
             <nav id="sections" class="sections" popover>
                 <div class="sections-list">
                 <div class="group group--empty" data-project="cover">
-                    <div class="group-row"><a href="#cover" data-project="cover">Cover</a></div>
+                    <div class="group-row"><a href="#cover" data-project="cover">Cover</a><button class="chevron toggle-all" type="button" aria-label="Expand all"><span class="caret" aria-hidden="true"></span><span class="caret" aria-hidden="true"></span></button></div>
                 </div>
 ${projects.map(sectionGroup).join("\n")}
                 </div>
