@@ -266,6 +266,11 @@ kbd {
     transform: none;
 }
 
+/* The first project row gets 2px more room under the divider, for balance. */
+.sections-list > .group--empty + .group .group-row > .name {
+    padding-top: 8px;
+}
+
 /* Cover's pinned row gets 2px more room above and 4px more below, over the divider. */
 .sections-list > .group--empty .group-row > a {
     padding-top: 12px;
