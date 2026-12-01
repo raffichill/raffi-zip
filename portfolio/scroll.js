@@ -9,6 +9,7 @@ const pageLinks = [...popover.querySelectorAll(".subs a")];
 const dockLinks = [...document.querySelectorAll(".dock a")];
 const count = document.querySelector(".count");
 const infoToggle = document.querySelector(".info-toggle");
+const toTop = document.querySelector(".to-top");
 // Under a shrunk clip: the scrubber's SCRUB_H area, centered between the clip and the
 // caption's first line. CAPTION_GAP runs from the area to the caption box; the gap above
 // adds the caption's own leading, so the bar sits optically midway.
@@ -257,6 +258,8 @@ function update() {
     const pageId = liveSnaps()[index]?.closest("section")?.id;
     pageLinks.forEach((a) => a.toggleAttribute("aria-current", a.dataset.page === pageId));
     railItems.forEach((b, i) => b.setAttribute("aria-pressed", String(i === index)));
+    toTop.setAttribute("aria-hidden", String(index === 0));
+    toTop.tabIndex = index === 0 ? -1 : 0;
     if (project !== current) {
         current = project;
         links.forEach((a) => a.toggleAttribute("aria-current", a.dataset.project === project));
@@ -642,7 +645,7 @@ for (const slot of document.querySelectorAll(".detail .slot")) {
 // closes the detail view, back to the full clips.
 addEventListener("click", (e) => {
     if (root.clientWidth < MOBILE_W || !document.body.classList.contains("info") || document.body.classList.contains("editing")) return;
-    if (e.target.closest(".clip, .scrub, .caption, .words, a, button, header, footer, .sections, .editor, .rail")) return;
+    if (e.target.closest(".clip, .scrub, .caption, .words, a, button, header, footer, .arrows, .sections, .editor, .rail")) return;
     toggleInfo();
 });
 
@@ -768,7 +771,7 @@ for (const a of document.querySelectorAll(".page--cover:not(.page--end) li a")) 
 });
 
 // Start and Back to top slide on the key spring instead of jumping.
-for (const link of document.querySelectorAll(".cover .start")) link.addEventListener("click", (e) => {
+for (const link of document.querySelectorAll(".cover .start, .to-top")) link.addEventListener("click", (e) => {
     if (isMobile()) {
         const section = document.querySelector(e.currentTarget.hash);
         if (section?.classList.contains("page--title") ? glideToProject(section) : (glide(0), true)) e.preventDefault();
@@ -903,7 +906,7 @@ async function save() {
 if (local && captions.length) {
     for (const c of captions) c.dataset.rendered = c.innerHTML;
     const footerLeft = document.createElement("div");
-    footerLeft.className = "footer-left";
+    footerLeft.className = "footer-keys";
     infoToggle.replaceWith(footerLeft);
     editToggle = Object.assign(document.createElement("button"), { type: "button", className: "info-toggle edit-toggle" });
     editToggle.setAttribute("aria-label", "Edit captions");
@@ -916,7 +919,8 @@ if (local && captions.length) {
     editorToggle.setAttribute("aria-keyshortcuts", "l");
     editorToggle.innerHTML = "<kbd>l</kbd>";
     import("/portfolio/editor.js").then((editor) => editorToggle.addEventListener("click", () => editor.toggle()));
-    footerLeft.append(infoToggle, editToggle, editorToggle, saveButton);
+    // The i key keeps the corner; the localhost keys line up to its left.
+    footerLeft.append(saveButton, editorToggle, editToggle, infoToggle);
     editToggle.addEventListener("click", () => setEditing(!document.body.classList.contains("editing")));
     saveButton.addEventListener("click", save);
 

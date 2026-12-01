@@ -66,12 +66,21 @@ header {
     top: 0;
 }
 
-/* Bottom-aligned: the i key and the lower arrow key share a bottom edge, at the spot
-   the i key held when centered in the bar. */
+/* Back to top on the left and the i key on the right, centered on the spot the i key
+   held when centered in the bar. */
 footer {
     bottom: calc((var(--bar) - 20px) / 2);
-    height: auto;
-    align-items: flex-end;
+    height: 20px;
+}
+
+/* Nothing to go back to on the cover. */
+.to-top {
+    transition: color 200ms, opacity 200ms;
+}
+
+.to-top[aria-hidden="true"] {
+    opacity: 0;
+    pointer-events: none;
 }
 
 footer .info-toggle {
@@ -84,6 +93,7 @@ footer > * {
 }
 
 .back,
+.to-top,
 .info-toggle,
 .count {
     margin: 0;
@@ -98,6 +108,7 @@ footer > * {
 }
 
 .back:hover,
+.to-top:hover,
 .info-toggle:hover,
 .count:hover,
 .count:has(+ :popover-open) {
@@ -109,6 +120,7 @@ footer > * {
 }
 
 .back:focus:not(:focus-visible),
+.to-top:focus:not(:focus-visible),
 .info-toggle:focus:not(:focus-visible),
 .count:focus:not(:focus-visible) {
     outline: none;
@@ -119,10 +131,17 @@ footer > * {
     align-items: center;
 }
 
+/* The arrow keys sit midway down the right edge, across from the rail. */
 .arrows {
+    position: fixed;
+    z-index: 2;
+    top: 50%;
+    right: var(--page-pad);
+    translate: 0 -50%;
     display: flex;
     flex-direction: column;
     gap: 4px;
+    color: var(--muted);
 }
 
 .arrow {
@@ -500,7 +519,7 @@ kbd .caret {
 
 /* ---------- Edit mode (localhost only) ---------- */
 
-.footer-left {
+.footer-keys {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -517,7 +536,7 @@ kbd .caret {
 }
 
 .save-button {
-    margin: 0 0 0 4px;
+    margin: 0 4px 0 0;
     padding: 0;
     border: 0;
     background: none;
@@ -940,7 +959,8 @@ kbd .caret {
         overscroll-behavior-y: auto; /* phones bounce at the top and bottom; desktop paging stays bounce-free */
     }
 
-    footer {
+    footer,
+    .arrows {
         display: none;
     }
 

@@ -596,12 +596,13 @@ ${viewsHtml(projects)}
         </nav>
         -->
         <footer>
+            <a class="start to-top" href="#cover">Back to top</a>
             <button class="info-toggle" type="button" aria-pressed="false" aria-keyshortcuts="i Space" aria-label="Show info"><kbd>i</kbd></button>
-            <div class="arrows">
-                <button class="arrow" type="button" data-step="-1" aria-label="Previous page" aria-keyshortcuts="ArrowUp"><kbd><span class="caret caret--up"></span></kbd></button>
-                <button class="arrow" type="button" data-step="1" aria-label="Next page" aria-keyshortcuts="ArrowDown"><kbd><span class="caret"></span></kbd></button>
-            </div>
         </footer>
+        <div class="arrows" role="group" aria-label="Pages">
+            <button class="arrow" type="button" data-step="-1" aria-label="Previous page" aria-keyshortcuts="ArrowUp"><kbd><span class="caret caret--up"></span></kbd></button>
+            <button class="arrow" type="button" data-step="1" aria-label="Next page" aria-keyshortcuts="ArrowDown"><kbd><span class="caret"></span></kbd></button>
+        </div>
         <script src="/portfolio/scroll.js?v=${assetVersion("scroll.js")}"></script>
     </body>
 </html>
