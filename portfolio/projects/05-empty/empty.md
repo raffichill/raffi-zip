@@ -1,6 +1,6 @@
 # Empty
 
-An intermittent fasting tracker designed to take friction out of logging a fast. Designed and developed with Rafael Soh.
+An intermittent fasting tracker designed to make logging fasts feel frictionless. Designed and developed with Rafael Soh.
 
 ## 01-empty-start-fast
 
