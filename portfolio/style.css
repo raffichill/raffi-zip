@@ -73,6 +73,18 @@ footer {
     height: 20px;
 }
 
+/* Desktop: the section in view names itself in the top left, and raffi.zip moves to
+   the bottom right (with the localhost keys to its left). Phones keep raffi.zip up top. */
+header .back {
+    display: none;
+}
+
+.footer-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
 /* Nothing to go back to on the cover. */
 .to-top {
     transition: color 200ms, opacity 200ms;
@@ -93,6 +105,7 @@ footer > * {
 }
 
 .back,
+.where,
 .to-top,
 .info-toggle,
 .count {
@@ -108,6 +121,7 @@ footer > * {
 }
 
 .back:hover,
+.where:hover,
 .to-top:hover,
 .info-toggle:hover,
 .count:hover,
@@ -120,13 +134,14 @@ footer > * {
 }
 
 .back:focus:not(:focus-visible),
+.where:focus:not(:focus-visible),
 .to-top:focus:not(:focus-visible),
 .info-toggle:focus:not(:focus-visible),
 .count:focus:not(:focus-visible) {
     outline: none;
 }
 
-.info-toggle {
+.info-toggle:not([hidden]) {
     display: inline-flex;
     align-items: center;
 }
@@ -978,8 +993,13 @@ kbd .caret {
     }
 
     footer,
-    .arrows {
+    .arrows,
+    .where {
         display: none;
+    }
+
+    header .back {
+        display: block;
     }
 
     .rail {

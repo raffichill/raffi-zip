@@ -10,6 +10,29 @@ const dockLinks = [...document.querySelectorAll(".dock a")];
 const count = document.querySelector(".count");
 const infoToggle = document.querySelector(".info-toggle");
 const toTop = document.querySelector(".to-top");
+const where = document.querySelector(".where");
+// Desktop names the page in view in the top left: "Runbuds", "Runbuds / About",
+// "Runbuds / Clusters"; Cover and End on their own.
+function nameWhere(section) {
+    if (!section) return;
+    const project = section.dataset.project;
+    where.dataset.project = project;
+    if (project === "cover" || project === "end") return void (where.textContent = project === "end" ? "End" : "Cover");
+    // The project's short name, as the cover lists it (SIP, not Spotted in Prod).
+    const title = document.querySelector(`#cover li a[href="#${project}"]`)?.textContent.trim() || document.querySelector(`#${project} h2`)?.textContent || "";
+    const link = section.classList.contains("page--title") ? null : document.querySelector(`#sections .subs a[data-page="${section.id}"]`);
+    const page = link ? [...link.childNodes].filter((n) => !n.classList?.contains("num")).map((n) => n.textContent).join("").trim() : "";
+    where.textContent = page ? `${title} / ${page}` : title;
+}
+// It glides back to its project's title page (the cover from the cover or end).
+where.addEventListener("click", () => {
+    const snaps = liveSnaps();
+    const p = where.dataset.project;
+    const target = snaps.indexOf(document.querySelector(p === "end" ? "#cover" : `#${p}`)?.querySelector(".snap"));
+    if (target < 0) return;
+    const tops = snapTops();
+    step(target - (spring.target === null ? nearest(tops) : spring.index));
+});
 // Under a shrunk clip: the scrubber's SCRUB_H area, centered between the clip and the
 // caption's first line. CAPTION_GAP runs from the area to the caption box; the gap above
 // adds the caption's own leading, so the bar sits optically midway.
@@ -259,6 +282,7 @@ function update() {
     pageLinks.forEach((a) => a.toggleAttribute("aria-current", a.dataset.page === pageId));
     railItems.forEach((b, i) => b.setAttribute("aria-pressed", String(i === index)));
     hoverRail(railHover);
+    nameWhere(liveSnaps()[index]?.closest("section"));
     toTop.setAttribute("aria-hidden", String(index === 0));
     toTop.tabIndex = index === 0 ? -1 : 0;
     if (project !== current) {
@@ -946,7 +970,7 @@ if (local && captions.length) {
     editorToggle.setAttribute("aria-keyshortcuts", "l");
     editorToggle.innerHTML = "<kbd>l</kbd>";
     import("/portfolio/editor.js").then((editor) => editorToggle.addEventListener("click", () => editor.toggle()));
-    // The i key keeps the corner; the localhost keys line up to its left.
+    // The localhost keys line up left of raffi.zip in the bottom right.
     footerLeft.append(saveButton, editorToggle, editToggle, infoToggle);
     editToggle.addEventListener("click", () => setEditing(!document.body.classList.contains("editing")));
     saveButton.addEventListener("click", save);

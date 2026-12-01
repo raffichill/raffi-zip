@@ -17,11 +17,12 @@
         <meta name="twitter:site" content="@raffichill" />
         <link rel="icon" type="image/png" href="/assets/favicon.png" />
         <link rel="preload" href="/assets/fonts/GeistSerifVF.woff2" as="font" type="font/woff2" crossorigin />
-        <link rel="stylesheet" href="/portfolio/style.css?v=aefa9d8e" />
+        <link rel="stylesheet" href="/portfolio/style.css?v=6060e361" />
     </head>
     <body>
         <header>
             <a class="back" href="/">raffi.zip</a>
+            <button class="where" type="button" aria-label="Go to this project's title"></button>
             <button class="count" type="button" popovertarget="sections" aria-label="Sections"></button>
             <nav id="sections" class="sections" popover>
                 <div class="sections-list">
@@ -633,12 +634,15 @@ Collaborators: Neesh Kancharla, Joseph Smith, Lochie Axon, Luke Nittmann, Qasim 
         -->
         <footer>
             <a class="start to-top" href="#cover">Back to top</a>
-            <button class="info-toggle" type="button" aria-pressed="false" aria-keyshortcuts="i Space" aria-label="Show info"><kbd>i</kbd></button>
+            <div class="footer-right">
+                <button class="info-toggle" type="button" aria-pressed="false" aria-keyshortcuts="i Space" aria-label="Show info" hidden><kbd>i</kbd></button>
+                <a class="back" href="/">raffi.zip</a>
+            </div>
         </footer>
         <div class="arrows" role="group" aria-label="Pages">
             <button class="arrow" type="button" data-step="-1" aria-label="Previous page" aria-keyshortcuts="ArrowUp"><kbd><span class="caret caret--up"></span></kbd></button>
             <button class="arrow" type="button" data-step="1" aria-label="Next page" aria-keyshortcuts="ArrowDown"><kbd><span class="caret"></span></kbd></button>
         </div>
-        <script src="/portfolio/scroll.js?v=526a6162"></script>
+        <script src="/portfolio/scroll.js?v=984c6d3e"></script>
     </body>
 </html>

@@ -581,6 +581,7 @@ const page = (projects) => `<!doctype html>
     <body>
         <header>
             <a class="back" href="/">raffi.zip</a>
+            <button class="where" type="button" aria-label="Go to this project's title"></button>
             <button class="count" type="button" popovertarget="sections" aria-label="Sections"></button>
             <nav id="sections" class="sections" popover>
                 <div class="sections-list">
@@ -601,7 +602,10 @@ ${viewsHtml(projects)}
         -->
         <footer>
             <a class="start to-top" href="#cover">Back to top</a>
-            <button class="info-toggle" type="button" aria-pressed="false" aria-keyshortcuts="i Space" aria-label="Show info"><kbd>i</kbd></button>
+            <div class="footer-right">
+                <button class="info-toggle" type="button" aria-pressed="false" aria-keyshortcuts="i Space" aria-label="Show info" hidden><kbd>i</kbd></button>
+                <a class="back" href="/">raffi.zip</a>
+            </div>
         </footer>
         <div class="arrows" role="group" aria-label="Pages">
             <button class="arrow" type="button" data-step="-1" aria-label="Previous page" aria-keyshortcuts="ArrowUp"><kbd><span class="caret caret--up"></span></kbd></button>
