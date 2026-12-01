@@ -530,13 +530,14 @@ const pageName = (section) => {
     return section.getAttribute("aria-label") ?? "";
 };
 // The rail's labels are short: the project's name on its title page, then About, Icon,
-// Alt icons, and each clip's number within its project.
+// Alt icons, and each clip's number (01-NN) within its project.
 const railName = (section) => {
     if (section.classList.contains("page--title")) return document.querySelector(`#cover li a[href="#${section.id}"]`)?.textContent.trim() || pageName(section);
     if (section.classList.contains("page--intro")) return "About";
     if (section.id.endsWith("-alts")) return "Alt icons";
     if (section.classList.contains("page--icons")) return "Icon";
-    return document.querySelector(`#sections .subs a[data-page="${section.id}"] .num`)?.textContent ?? pageName(section);
+    const clip = document.querySelector(`#sections .subs a[data-page="${section.id}"]`)?.dataset.clip;
+    return clip ?? pageName(section);
 };
 const rail = Object.assign(document.createElement("nav"), { className: "rail" });
 rail.setAttribute("aria-label", "Pages");

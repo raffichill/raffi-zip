@@ -534,9 +534,13 @@ function clipName(project, key) {
 }
 
 // One popover group: the project row unfolds an Index link plus links to its pages.
-// Index is 00 and clips 01-NN within their project; the counter is the page number.
+// Index is 00 and every other page 01-NN within its project; the counter is the page number.
 function sectionGroup(p) {
-    const pages = p.views.map((v, i) => [`${p.slug}-${v.clip.key}`, clipName(p, v.clip.key), i + 1]);
+    // Rows follow the pages: About, the icon pages, then the clips (data-clip numbers
+    // them 01-NN for the rail).
+    const extras = [[`${p.slug}-about`, "About"], p.lead && [`${p.slug}-icon`, "App icon"], p.icons.length && [`${p.slug}-alts`, "Alt icons"]].filter(Boolean);
+    const pages = [...extras, ...p.views.map((v) => [`${p.slug}-${v.clip.key}`, clipName(p, v.clip.key)])]
+        .map(([id, name], i) => [id, name, i + 1, i - extras.length + 1]);
     const short = esc(p.title.replace(/\s*\(.*\)\s*$/, ""));
     return `                <div class="group" data-project="${p.slug}">
                     <div class="group-row">
@@ -545,7 +549,7 @@ function sectionGroup(p) {
                     </div>
                     <div class="subs"><div>
                         <a href="#${p.slug}" data-page="${p.slug}" tabindex="-1"><span class="num">00</span>Index</a>
-                        ${pages.map(([id, name, num]) => `<a href="#${id}" data-page="${id}" tabindex="-1"><span class="num">${String(num).padStart(2, "0")}</span>${esc(name)}</a>`).join("\n                        ")}
+                        ${pages.map(([id, name, num, clip]) => `<a href="#${id}" data-page="${id}"${clip > 0 ? ` data-clip="${String(clip).padStart(2, "0")}"` : ""} tabindex="-1"><span class="num">${String(num).padStart(2, "0")}</span>${esc(name)}</a>`).join("\n                        ")}
                     </div></div>
                 </div>`;
 }
