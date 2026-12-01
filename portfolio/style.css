@@ -475,8 +475,14 @@ kbd .caret {
     opacity: 1;
 }
 
-.rail-item[aria-pressed="true"] .rail-tick {
+/* The ink tick marks the current page at rest and follows the pointer while hovering. */
+.rail-item[aria-pressed="true"] .rail-tick,
+.rail-item.is-hovered .rail-tick {
     background: var(--ink);
+}
+
+.rail:has(.is-hovered) .rail-item[aria-pressed="true"]:not(.is-hovered) .rail-tick {
+    background: rgb(0 0 0 / 18%);
 }
 
 .rail-label {

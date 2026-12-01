@@ -559,8 +559,9 @@ function buildRail() {
             const tops = snapTops();
             step(i - (spring.target === null ? nearest(tops) : spring.index));
         });
-        b.addEventListener("pointermove", (e) => e.pointerType === "mouse" && hoverRail(i));
-        b.addEventListener("focus", () => hoverRail(i));
+        // Keyboard focus only: a click also focuses, and the window refocusing that
+        // button later must not bring its hover back.
+        b.addEventListener("focus", () => b.matches(":focus-visible") && hoverRail(i));
         return b;
     });
     rail.append(...railItems);
@@ -580,20 +581,26 @@ function hoverRail(at) {
         b.classList.toggle("is-hovered", d === 0);
     });
 }
-rail.addEventListener("pointerleave", () => hoverRail(null));
-// The rail shows while the pointer is in the left fifth of the window or within its
-// hit area, whichever reaches further right.
+// One source of truth: every mouse move decides from the pointer's position whether the
+// rail shows (left fifth of the window or its hit area, whichever reaches further) and
+// which tick it's over, so no missed enter/leave event can leave a tick stuck.
 const showRail = (on) => {
     rail.classList.toggle("rail--shown", on);
     if (!on) hoverRail(null);
 };
-addEventListener("pointermove", (e) => {
-    if (e.pointerType !== "mouse") return;
-    showRail(e.clientX < Math.max(innerWidth / 5, rail.offsetWidth));
-});
-document.documentElement.addEventListener("pointerleave", () => showRail(false));
-rail.addEventListener("focusout", (e) => rail.contains(e.relatedTarget) || hoverRail(null));
+function trackRail(x, y) {
+    const on = x >= 0 && x < Math.max(innerWidth / 5, rail.offsetWidth);
+    showRail(on);
+    if (!on) return;
+    const r = rail.getBoundingClientRect();
+    const inside = x < r.right && y >= r.top && y < r.bottom && railItems.length;
+    hoverRail(inside ? Math.min(railItems.length - 1, Math.floor(((y - r.top) / r.height) * railItems.length)) : null);
+}
+addEventListener("pointermove", (e) => e.pointerType === "mouse" && trackRail(e.clientX, e.clientY));
+// Leaving the window (even off its left edge, where the rail starts) hides it.
+document.addEventListener("mouseout", (e) => e.relatedTarget || showRail(false));
 addEventListener("blur", () => showRail(false));
+rail.addEventListener("focusout", (e) => rail.contains(e.relatedTarget) || hoverRail(null));
 
 // ---------- scrubber ----------
 // Info mode puts a thin scrubber between each shrunk clip and its caption. Clips
