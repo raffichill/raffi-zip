@@ -153,7 +153,14 @@ function primePosters(section) {
         el.removeAttribute("data-src");
     }
     for (const v of section.querySelectorAll("video[data-poster]")) {
-        v.poster = root.clientWidth < MOBILE_W && v.dataset.posterM ? v.dataset.posterM : useSd(v) ? v.dataset.posterSd : v.dataset.poster;
+        if (root.clientWidth < MOBILE_W) {
+            // Phones: the poster is an image under the video, and the video stays out
+            // of the page (no layer) until it's near the screen.
+            const img = Object.assign(document.createElement("img"), { className: "clip-poster", alt: "", decoding: "async" });
+            img.src = v.dataset.posterM || v.dataset.posterSd || v.dataset.poster;
+            v.before(img);
+            v.hidden = !v.getAttribute("src");
+        } else v.poster = useSd(v) ? v.dataset.posterSd : v.dataset.poster;
         v.removeAttribute("data-poster");
     }
 }
@@ -163,8 +170,16 @@ function primeVideo(section) {
         if (v.getAttribute("src")) continue;
         v.src = root.clientWidth < MOBILE_W && v.dataset.srcM ? v.dataset.srcM : useSd(v) ? v.dataset.srcSd : v.dataset.src;
         v.preload = "auto";
+        // On phones it joins the page once it has a frame, so it never shows blank.
+        if (v.hidden) v.addEventListener("loadeddata", () => {
+            v.hidden = !v.getAttribute("src");
+            update(); // play it if it's already in view
+        }, { once: true });
     }
 }
+
+// Phones start with every video out of the page; posters stand in until one is near.
+if (root.clientWidth < MOBILE_W) for (const v of document.querySelectorAll(".detail video")) v.hidden = true;
 
 // Phones scroll freely through every clip; iOS falls behind when dozens of videos stay
 // loaded (clips stall and show no frame as they scroll in). Clips well out of range
@@ -174,6 +189,7 @@ function releaseVideo(section) {
         v.pause();
         v.removeAttribute("src");
         v.load();
+        v.hidden = true;
     }
 }
 
@@ -222,9 +238,10 @@ function update() {
         const r = s.getBoundingClientRect();
         if (r.top < vh * 6 && r.bottom > -vh * 4) primePosters(s);
         if (root.clientWidth < MOBILE_W) {
-            // Phones: load well ahead of a flick, let go only far out of range.
-            if (r.top < vh * 4 && r.bottom > -vh * 2) primeVideo(s);
-            else if (r.top > vh * 6 || r.bottom < -vh * 4) releaseVideo(s);
+            // Phones: posters load far ahead; live videos only just ahead of the screen
+            // (the poster covers a clip until its video has a frame).
+            if (r.top < vh * 1.5 && r.bottom > -vh * 0.5) primeVideo(s);
+            else if (r.top > vh * 2.5 || r.bottom < -vh * 1.5) releaseVideo(s);
         } else if (r.top < vh * 2 && r.bottom > -vh) primeVideo(s);
     }
     // The section under the middle of the screen owns the footer.
@@ -546,6 +563,14 @@ for (const slot of document.querySelectorAll(".detail .slot")) {
     video.addEventListener("play", () => requestAnimationFrame(tick));
     video.addEventListener("seeked", tick);
 }
+
+// Clicking the page's background (not a clip, its scrubber or caption, or a control)
+// closes the detail view, back to the full clips.
+addEventListener("click", (e) => {
+    if (root.clientWidth < MOBILE_W || !document.body.classList.contains("info") || document.body.classList.contains("editing")) return;
+    if (e.target.closest(".clip, .scrub, .caption, .words, a, button, header, footer, .sections, .editor")) return;
+    toggleInfo();
+});
 
 // Clicking a clip opens its detail view (info mode); clicking it again closes it.
 for (const clip of document.querySelectorAll(".detail .clip")) clip.addEventListener("click", () => {
