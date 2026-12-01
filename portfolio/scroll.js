@@ -258,6 +258,7 @@ function update() {
     const pageId = liveSnaps()[index]?.closest("section")?.id;
     pageLinks.forEach((a) => a.toggleAttribute("aria-current", a.dataset.page === pageId));
     railItems.forEach((b, i) => b.setAttribute("aria-pressed", String(i === index)));
+    hoverRail(railHover);
     toTop.setAttribute("aria-hidden", String(index === 0));
     toTop.tabIndex = index === 0 ? -1 : 0;
     if (project !== current) {
@@ -574,10 +575,18 @@ function sizeRail() {
     if (right) rail.style.setProperty("--rail-w", `${Math.ceil(right + 20)}px`);
 }
 document.fonts.ready.then(sizeRail);
+// Ticks darken toward a focus: the hovered tick while hovering, else the current page.
+// Five ticks either side ease from the 18% rest gray up to black at the focus.
+const RAIL_INKS = Array.from({ length: 6 }, (_, d) => 0.18 + 0.82 * (1 - d / 6));
+let railHover = null;
 function hoverRail(at) {
+    railHover = at;
+    const current = railItems.findIndex((b) => b.getAttribute("aria-pressed") === "true");
+    const focus = at ?? current;
     railItems.forEach((b, i) => {
         const d = at === null ? Infinity : Math.abs(i - at);
         b.style.setProperty("--tick-w", `${RAIL_WIDTHS[d] ?? 6.4}px`);
+        b.style.setProperty("--tick-a", RAIL_INKS[Math.abs(i - focus)] ?? 0.18);
         b.classList.toggle("is-hovered", d === 0);
     });
 }
