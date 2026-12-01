@@ -460,7 +460,7 @@ kbd .caret {
     position: absolute;
     top: 50%;
     left: var(--page-pad);
-    width: var(--tick-w, 8px);
+    width: var(--tick-w, 6.4px);
     height: 1px;
     background: rgb(0 0 0 / 18%);
     translate: 0 -50%;
@@ -482,12 +482,12 @@ kbd .caret {
 .rail-label {
     position: absolute;
     top: 50%;
-    left: calc(var(--page-pad) + 40px);
+    left: calc(var(--page-pad) + 31px); /* 10px past the longest tick */
     display: flex;
     align-items: center;
     gap: 10px;
     color: var(--muted);
-    font-size: 17px;
+    font-size: 16px;
     line-height: 1;
     white-space: nowrap;
     pointer-events: none;
@@ -496,8 +496,8 @@ kbd .caret {
 }
 
 .rail-label img {
-    width: 24px;
-    height: 24px;
+    width: 22px;
+    height: 22px;
     border-radius: 30%;
     corner-shape: superellipse(1.25);
     box-shadow: 0 0 0 0.5px rgb(0 0 0 / 8%);

@@ -516,10 +516,10 @@ addEventListener("keydown", (e) => {
 // ---------- page rail ----------
 // Desktop: a tick per page down the left edge, after SIP's home screen history
 // scrubber, shown while the pointer is in the left fifth of the window. Ticks near the
-// pointer grow (30, 19, 12, then 8px) and the hovered one names its page with its
+// pointer grow (21, 14.25, 9.4, then 6.4px) and the hovered one names its page with its
 // project's icon; the current page's tick is in ink. Clicking glides there.
 
-const RAIL_WIDTHS = [30, 19, 12];
+const RAIL_WIDTHS = [21, 14.25, 9.4]; // 30% shorter at the pointer, easing to 20% at rest
 const pageName = (section) => {
     if (section.id === "cover") return "Cover";
     if (section.id === "end") return "End";
@@ -527,6 +527,15 @@ const pageName = (section) => {
     const label = document.querySelector(`#sections .subs a[data-page="${section.id}"]`);
     if (label) return [...label.childNodes].filter((n) => !n.classList?.contains("num")).map((n) => n.textContent).join("").trim();
     return section.getAttribute("aria-label") ?? "";
+};
+// The rail's labels are short: the project's name on its title page, then About, Icon,
+// Alt icons, and each clip's number within its project.
+const railName = (section) => {
+    if (section.classList.contains("page--title")) return document.querySelector(`#cover li a[href="#${section.id}"]`)?.textContent.trim() || pageName(section);
+    if (section.classList.contains("page--intro")) return "About";
+    if (section.id.endsWith("-alts")) return "Alt icons";
+    if (section.classList.contains("page--icons")) return "Icon";
+    return document.querySelector(`#sections .subs a[data-page="${section.id}"] .num`)?.textContent ?? pageName(section);
 };
 const rail = Object.assign(document.createElement("nav"), { className: "rail" });
 rail.setAttribute("aria-label", "Pages");
@@ -545,7 +554,7 @@ function buildRail() {
         const icon = document.querySelector(`#${snap.closest("section").dataset.project}-icon img`);
         const src = icon?.dataset.src ?? icon?.getAttribute("src");
         if (src) b.lastChild.append(Object.assign(document.createElement("img"), { src, alt: "", loading: "lazy", decoding: "async" }));
-        b.lastChild.append(name);
+        b.lastChild.append(railName(snap.closest("section")));
         b.addEventListener("click", () => {
             const tops = snapTops();
             step(i - (spring.target === null ? nearest(tops) : spring.index));
@@ -567,7 +576,7 @@ document.fonts.ready.then(sizeRail);
 function hoverRail(at) {
     railItems.forEach((b, i) => {
         const d = at === null ? Infinity : Math.abs(i - at);
-        b.style.setProperty("--tick-w", `${RAIL_WIDTHS[d] ?? 8}px`);
+        b.style.setProperty("--tick-w", `${RAIL_WIDTHS[d] ?? 6.4}px`);
         b.classList.toggle("is-hovered", d === 0);
     });
 }
