@@ -534,11 +534,9 @@ function clipName(project, key) {
 }
 
 // One popover group: the project row unfolds an Index link plus links to its pages.
-// Index and clips are numbered 01-NN across the whole portfolio.
+// Clips are numbered 01-NN within their project; the counter is the page number.
 function sectionGroup(p) {
-    let n = p.firstClip;
-    const index = ++n;
-    const pages = p.views.map((v) => [`${p.slug}-${v.clip.key}`, clipName(p, v.clip.key), ++n]);
+    const pages = p.views.map((v, i) => [`${p.slug}-${v.clip.key}`, clipName(p, v.clip.key), i + 1]);
     const short = esc(p.title.replace(/\s*\(.*\)\s*$/, ""));
     return `                <div class="group" data-project="${p.slug}">
                     <div class="group-row">
@@ -546,7 +544,7 @@ function sectionGroup(p) {
                         <button class="chevron" type="button" aria-expanded="false" aria-label="Show ${short} pages"><span class="caret" aria-hidden="true"></span></button>
                     </div>
                     <div class="subs"><div>
-                        <a href="#${p.slug}" data-page="${p.slug}" tabindex="-1"><span class="num">${String(index).padStart(2, "0")}</span>Index</a>
+                        <a href="#${p.slug}" data-page="${p.slug}" tabindex="-1">Index</a>
                         ${pages.map(([id, name, num]) => `<a href="#${id}" data-page="${id}" tabindex="-1"><span class="num">${String(num).padStart(2, "0")}</span>${esc(name)}</a>`).join("\n                        ")}
                     </div></div>
                 </div>`;
@@ -585,7 +583,7 @@ const page = (projects) => `<!doctype html>
                 <div class="group group--empty" data-project="cover">
                     <div class="group-row"><a href="#cover" data-project="cover">Cover</a></div>
                 </div>
-${projects.map((p, i, all) => sectionGroup({ ...p, firstClip: all.slice(0, i).reduce((n, q) => n + 1 + q.views.length, 0) })).join("\n")}
+${projects.map(sectionGroup).join("\n")}
                 </div>
             </nav>
         </header>
